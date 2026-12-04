@@ -73,12 +73,27 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     /* en bref : trois lignes en tête (ce que nous avons vu, ce que Fill propose, pour avancer) ; D.resume [vu, propose] les remplace si le dossier les donne */
     function prixFr(n){ return Number(n).toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0") + "\u00a0€"; }
     function resume(){
-      var R0 = Array.isArray(D.resume) ? D.resume : [], c0 = (D.constats || [])[0] || {};
-      var vu = R0[0] || (D.signal && D.signal.titre ? (D.signal.type === "recrutement" ? "Vous recrutez : " + D.signal.titre.replace(/\s*\(H\/F\)\s*$/i, "") : D.signal.titre) + (D.signal.texte ? ". " + D.signal.texte : "") : (c0.titre ? c0.titre + " : " + (c0.texte || "") : ""));
-      var pr = R0[1] || (fid === "relais" ? "Fill Relais, " + prixFr(R.prix_semaine) + " par semaine : la communication courante continue pendant l’absence, et la passation est prête à l’arrivée." : "Fill " + F.nom + ", " + prixFr(F.prix) + " par mois : la communication courante " + (coll ? "de la commune" : "de votre structure") + " (site, réseaux, newsletter, affiches), à prix fixe.");
-      var L = [["Ce que nous avons vu", vu], ["Ce que Fill propose", pr]].filter(function(x){ return x[1]; });
-      return '<dl class="enbref rv">' + L.map(function(x){ return '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join("") +
-        '<div><dt>Pour avancer</dt><dd><a href="' + esc(rdv) + '" target="_blank" rel="noopener">Un échange de 15 minutes</a>, au moment qui vous convient.</dd></div></dl>';
+      var R0 = Array.isArray(D.resume) ? D.resume : [], C = D.constats || [];
+      var ETQ = { absent: "Absent", moyen: "À reprendre", bien: "Bien" };
+      /* 1. ce que nous avons vu : les constats en pastilles (titre et état), le détail reste plus bas */
+      var lv = [];
+      if(D.signal && D.signal.titre) lv.push('<li class="eb-sig"><i></i>' + esc(D.signal.type === "recrutement" ? "Vous recrutez : " + D.signal.titre.replace(/\s*\(H\/F\)\s*$/i, "") : D.signal.titre) + '</li>');
+      C.forEach(function(c){ if(c.titre) lv.push('<li class="' + esc(c.etat || "moyen") + '"><i></i><span>' + esc(c.titre) + '</span><em>' + (ETQ[c.etat] || ETQ.moyen) + '</em></li>'); });
+      var t1 = R0[0] ? '<p>' + esc(R0[0]) + '</p>' : (lv.length ? '<ul>' + lv.join("") + '</ul>' : "");
+      /* 2. ce que nous avons préparé : le nombre de pièces du mois, par type */
+      var t2 = "";
+      if(items.length){
+        var par = {}, ordre = [], nb = 0;
+        items.forEach(function(x){ var q = x.n || 1; nb += q; if(!par[x.type]){ par[x.type] = 0; ordre.push(x.type); } par[x.type] += q; });
+        t2 = '<p class="eb-gros">' + nb + '<small> pièce' + (nb > 1 ? 's' : '') + ' prête' + (nb > 1 ? 's' : '') + '</small></p><p class="eb-det">' + ordre.map(function(t){ var nm = nomType(t, O).toLowerCase(); return par[t] + '\u00a0' + esc(par[t] > 1 && !/s$/.test(nm) ? nm.replace(/^(\S+)/, "$1s") : nm); }).join(" · ") + '</p>';
+      }
+      /* 3. pour commencer : la première commande et son prix si le dossier la donne, sinon la formule */
+      var PC = D.premiereCommande, t3;
+      if(PC && PC.prix){ t3 = '<p class="eb-gros">' + prixFr(PC.prix) + '</p><p class="eb-det">' + esc(PC.texte || "sans abonnement") + '</p>'; }
+      else { t3 = '<p>' + esc(R0[1] || (fid === "relais" ? "Fill Relais, " + prixFr(R.prix_semaine) + " par semaine : la communication courante continue pendant l’absence, et la passation est prête à l’arrivée." : "Fill " + F.nom + ", " + prixFr(F.prix) + " par mois : la communication courante " + (coll ? "de la commune" : "de votre structure") + " (site, réseaux, newsletter, affiches), à prix fixe.")) + '</p>'; }
+      t3 += '<a class="eb-rdv" href="' + esc(rdv) + '" target="_blank" rel="noopener">En parler 15 minutes</a>';
+      var T = [["Ce que nous avons vu", t1, "vu"], ["Ce que nous avons préparé", t2, "mois"], ["Pour commencer", t3, "formule"]].filter(function(x){ return x[1]; });
+      return '<div class="enbref rv">' + T.map(function(x, n){ return '<div class="eb eb' + (n + 1) + '"><h2><a href="#' + x[2] + '">' + x[0] + '</a></h2>' + x[1] + '</div>'; }).join("") + '</div>';
     }
 
     /* en-tête */
