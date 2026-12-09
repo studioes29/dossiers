@@ -251,3 +251,56 @@ h1 .m{display:inline-block;opacity:0;transform:translateY(.4em);animation:roule 
 .couv .enbref .eb-det{font-size:14px;opacity:.8}
 .couv .enbref .eb-rdv{margin-top:auto;align-self:flex-start;color:inherit;font-weight:600;font-size:14.5px;text-decoration:underline;text-underline-offset:3px}
 .couv .enbref .eb2 .eb-gros{color:var(--lav-f)}
+
+/* PIÈCES D'ABORD : les pièces préparées, entières, dès l'ouverture */
+.couv.court{padding:112px 0 84px}
+.couv.court h1{font-size:clamp(40px,7.4vw,84px);max-width:14ch}
+.couv.court .accroche{max-width:52ch;margin-top:20px;font-size:clamp(16px,1.9vw,18.5px)}
+.raccourcis .rc-px a{background:var(--encre);color:var(--sable);box-shadow:none}
+.raccourcis .rc-px a:hover{background:var(--encre)}
+.raccourcis .rc-px b{background:rgba(255,255,255,.16);color:var(--sable)}
+#pieces{padding-top:56px}
+.pcs{display:grid;gap:18px}
+.pc{display:grid;gap:18px;background:var(--sable);border-radius:var(--r);padding:22px;scroll-margin-top:84px}
+.pc>header{display:flex;gap:14px;align-items:flex-start}
+.pc>header>b{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--lav-c);color:var(--lav-f);font:700 14px/1 var(--f)}
+.pc .ty{display:block;font:600 12.5px/1.2 var(--f);color:var(--lav-f);margin-bottom:6px}
+.pc h3{font:700 clamp(20px,2.4vw,24px)/1.15 var(--d);letter-spacing:-.025em;margin:0}
+.pc-note{margin:10px 0 0;font:400 14px/1.5 var(--f);color:var(--mu);max-width:34ch}
+.pc-txt,.pc-art,.pc-post{background:var(--blanc);border-radius:var(--r2);padding:22px 24px;box-shadow:0 1px 0 var(--ln)}
+.pc-txt p,.pc-art p,.pc-post p{margin:0 0 .85em;font:400 16px/1.6 var(--f);color:var(--encre);max-width:64ch;text-wrap:pretty}
+.pc-txt p:last-child,.pc-art p:last-child,.pc-post p:last-child{margin-bottom:0}
+.pc-art .rb{display:block;font:600 12.5px/1 var(--f);color:var(--fa);margin-bottom:10px}
+.pc-art h4{font:700 clamp(21px,2.6vw,27px)/1.15 var(--d);letter-spacing:-.03em;margin:0 0 14px;max-width:24ch;text-wrap:balance}
+.pc-posts{display:grid;gap:12px}
+.pc-post .qd{display:inline-block;font:600 12px/1 var(--f);padding:6px 10px;border-radius:999px;background:var(--lav-cc);color:var(--lav-f);margin-bottom:14px}
+.pp-h{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.pp-h i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--encre);color:var(--sable);font:700 16px/1 var(--d);font-style:normal}
+.pp-h b{display:block;font:600 14.5px/1.2 var(--f)}
+.pp-h span{display:block;font:400 12.5px/1.3 var(--f);color:var(--fa);margin-top:2px}
+.pc-post p{font-size:15.5px}
+.pc-vis{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:clamp(260px,34vw,380px);border-radius:var(--r2);padding:clamp(26px,4.4vw,52px);overflow:hidden}
+.pc-vis .sur{font:600 13px/1.3 var(--f);margin-bottom:auto;padding-bottom:18px}
+.pc-vis b{display:block;font:800 clamp(44px,8vw,104px)/.9 var(--d);letter-spacing:-.05em;text-wrap:balance}
+.pc-vis em{display:block;font:italic 400 clamp(20px,3vw,34px)/1.15 var(--sf);letter-spacing:-.02em;margin-top:.5em}
+.pc-vis .sg{font:500 clamp(13px,1.4vw,15px)/1.45 var(--f);margin-top:auto;padding-top:26px;max-width:46ch}
+.pc-vis .cp{margin-top:22px;max-width:50ch}
+.pc-vis .cp p{margin:0 0 .7em;font:400 clamp(15px,1.6vw,17px)/1.55 var(--f)}
+.pc-vis .cp p:last-child{margin-bottom:0}
+.pc-vis.carte{background:var(--encre);color:var(--sable)}
+.pc-vis.carte em{color:var(--lav)}
+.pc-vis.carte .sur,.pc-vis.carte .sg{color:rgba(248,245,242,.74)}
+.pc-vis.invitation{background:var(--blanc);color:var(--encre);box-shadow:inset 0 0 0 1px var(--ln2)}
+.pc-vis.invitation b{font-size:clamp(34px,5.4vw,64px)}
+.pc-vis.invitation .sur,.pc-vis.invitation .sg{color:var(--mu)}
+.champ{display:inline-block;font:600 .82em/1 var(--f);font-style:normal;letter-spacing:0;padding:.38em .7em;border-radius:999px;background:var(--cor-c);color:var(--cor-f);vertical-align:.08em;white-space:nowrap}
+.pc-vis.carte .champ{background:rgba(255,138,107,.22);color:var(--cor)}
+.pcs-note{margin:22px 0 0;font:400 14px/1.5 var(--f);color:var(--fa)}
+#commande h2{max-width:none}
+@media (min-width:900px){
+  .pc{grid-template-columns:250px minmax(0,1fr);gap:28px;padding:28px}
+  .pc>header{position:sticky;top:96px;align-self:start}
+  .pc-posts{grid-template-columns:repeat(auto-fit,minmax(212px,1fr));align-items:start}
+  .pc-post{padding:18px 18px 20px}
+}
+@media print{.pc{break-inside:avoid}}

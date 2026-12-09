@@ -23,14 +23,14 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
   function lienExt(){ return '<svg viewBox="0 0 14 14"><path d="M5 2h7v7M12 2L4.5 9.5"/></svg>'; }
   var LOGO = '<svg viewBox="0 0 1376 720" role="img" aria-label="Fill"><g class="lg-fi"><path d="M100 700V262C100 158 168 90 274 90H300V214H282C246 214 224 236 224 274V700Z"/><rect x="18" y="330" width="282" height="104" rx="8"/><rect x="360" y="330" width="124" height="370" rx="8"/><circle cx="422" cy="178" r="72"/></g><g stroke-width="96"><path class="lg-l1" pathLength="1" d="M560 655C590 540 672 260 732 144C762 74 854 59 860 120C866 234 800 400 660 570C630 620 640 668 710 664C750 662 763 640 788 600"/><path class="lg-l2" pathLength="1" d="M788 600C818 540 900 260 960 144C990 74 1082 59 1088 120C1094 234 1028 400 888 570C858 620 868 668 938 664C1038 660 1088 615 1188 612C1258 610 1288 600 1318 575"/></g></svg>';
 
-  /* Repli si fill.studioes.fr ne répond pas : prix publics confirmés le 30 octobre 2026 (Essentiel 490 €/mois, 10 unités ; Régulier 990, 22 ; Soutenu 1 890, 45 ;
+  /* Repli si fill.studioes.fr ne répond pas : offre du 13 novembre 2026 (Essentiel 490 €/mois, 15 unités ; Régulier 990, 35 ; Soutenu 1 890, 75 ; unité 39 € ;
      aucune mise en place ; Relais 690 € par semaine ou 2 490 € par mois). */
   var REPLI = {formules:[
-    {id:"essentiel", nom:"Essentiel", prix:490, unites:10, court:"présence entretenue", mise_en_place:0, suivi:"Point de 30 minutes chaque trimestre", points:["Site et réseaux entretenus","Demandes courantes en 2 jours ouvrés","Un point de suivi par trimestre"]},
-    {id:"regulier", nom:"Régulier", prix:990, unites:22, court:"présence chaque semaine", mise_en_place:0, suivi:"Point de 30 minutes chaque mois", points:["Site, réseaux et newsletter","Demandes courantes en 2 jours ouvrés","Un point de suivi par mois"]},
-    {id:"soutenu", nom:"Soutenu", prix:1890, unites:45, court:"production soutenue", mise_en_place:0, suivi:"Point toutes les deux semaines", points:["Demandes courantes en 1 jour ouvré","Deux urgences par mois incluses","Un point toutes les deux semaines"]}],
-    relais:{nom:"Relais", prix_semaine:690, unites_semaine:12, semaines_min:2, prix_mois:2490, promesse:"Le poste est vide, la communication continue.", points:["Démarrage en 10 jours ouvrés","Urgences sans majoration","Passation complète au retour"]},
-    catalogue:[], unite_sup:55};
+    {id:"essentiel", nom:"Essentiel", prix:490, unites:15, court:"présence entretenue", mise_en_place:0, suivi:"Point de 30 minutes chaque trimestre", points:["Site et réseaux entretenus","Demandes courantes en 2 jours ouvrés","Un point de suivi par trimestre"]},
+    {id:"regulier", nom:"Régulier", prix:990, unites:35, court:"présence chaque semaine", mise_en_place:0, suivi:"Point de 30 minutes chaque mois", points:["Site, réseaux et newsletter","Demandes courantes en 2 jours ouvrés","Un point de suivi par mois"]},
+    {id:"soutenu", nom:"Soutenu", prix:1890, unites:75, court:"production soutenue", mise_en_place:0, suivi:"Point toutes les deux semaines", points:["Demandes courantes en 1 jour ouvré","Deux urgences par mois incluses","Un point toutes les deux semaines"]}],
+    relais:{nom:"Relais", prix_semaine:690, unites_semaine:20, semaines_min:2, prix_mois:2490, promesse:"Le poste est vide, la communication continue.", points:["Démarrage en 10 jours ouvrés","Urgences sans majoration","Passation complète au retour"]},
+    catalogue:[], unite_sup:39};
   var NOMS = {post:"Publication", actu:"Actualité du site", agenda:"Agenda en ligne", presse:"Communiqué de presse", news:"Newsletter", page:"Page du site", gabarit:"Visuel sur gabarit", affiche:"Affiche", flyer:"Flyer ou programme", bulletin:"Page de bulletin", photo:"Reportage photo", point:"Point de suivi", moder:"Suivi des commentaires"};
 
   function offre(){ var o = window.TANDEM && window.TANDEM.offre; return (o && o.formules && o.formules.length) ? o : REPLI; }
@@ -98,6 +98,11 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
 
     /* en-tête */
     h.push('<header class="hd" id="hd"><div class="w"><a class="lg" href="' + FILL + '" aria-label="Fill">' + LOGO + '</a><a class="bt sm" href="' + esc(rdv) + '" target="_blank" rel="noopener">Rendez-vous' + ar() + '</a></div><div class="hd-prog" aria-hidden="true"><i></i></div></header>');
+
+    /* PIÈCES D'ABORD (dossier avec première commande) : le prospect a lu « j'ai préparé… » dans le message, il doit trouver les pièces
+       entières dès l'ouverture, puis le prix, puis comment dire oui. Le reste (constats, abonnement) passe après, en court. */
+    var PC0 = D.premiereCommande;
+    if(PC0 && PC0.prix && items.length && fid !== "relais"){ piecesDabord(PC0); return fin(); }
 
     /* couverture */
     var rac = [["vu","Ce que nous avons vu"], ["fonctionnement","Comment ça marche"]];
@@ -211,6 +216,9 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       '<div class="bts rv" style="--k:2"><a class="bt clair" href="' + esc(rdv) + '" target="_blank" rel="noopener">Prendre rendez-vous' + ar() + '</a><a class="bt clair" href="mailto:' + esc(mail) + '?subject=' + encodeURIComponent("Fill, " + (D.nom || "")) + '">Écrire un message' + ar() + '</a></div></div></section>');
     h.push('<footer class="pied"><div class="w"><span>Fill · un service <a href="https://studioes.fr">Studio ES</a> · TVA non applicable, art. 293 B du CGI</span><span><a href="' + FILL + '">fill.studioes.fr</a> · <a href="' + FILL + '/conditions/">Conditions</a> · <a href="https://studioes.fr/conditions/">Mentions légales</a></span></div></footer>');
 
+    return fin();
+
+    function fin(){
     app.innerHTML = h.join("");
     /* un bon de commande existe pour ce dossier : il devient l'action principale, avec la même clé */
     fetch("commande/data.json", {method:"HEAD", cache:"no-cache"}).then(function(r){
@@ -222,6 +230,71 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     ancres(app);
     typo(app);
     animer();
+    }
+
+    /* un champ encore à fixer avec eux s'écrit [date], [heure], [salle] : il s'affiche en pastille, jamais entre crochets */
+    function champs(t){ return esc(t).replace(/\[([^\]\n]{2,32})\]/g, '<span class="champ">$1</span>'); }
+    function paras(t){ return String(t || "").split(/\n{2,}/).filter(Boolean).map(function(p){ return '<p>' + champs(p).replace(/\n/g, "<br>") + '</p>'; }).join(""); }
+    function piece(x, n){
+      var f = x.forme || ({post:"post", actu:"article", news:"article", presse:"article", page:"article", bulletin:"article"}[x.type]) || "texte", c = "";
+      var page = D.page || D.nom || "", ini = (page.replace(/^(commune|mairie|ville)\s+(de\s+|d['’])/i, "").charAt(0) || "F").toUpperCase();
+      if(f === "carte" || f === "invitation"){
+        c = '<div class="pc-vis ' + f + '">' + (x.sur ? '<span class="sur">' + champs(x.sur) + '</span>' : '') + '<b>' + champs(x.gros || x.titre) + '</b>' + (x.sous ? '<em>' + champs(x.sous) + '</em>' : '') +
+          (x.corps ? '<div class="cp">' + paras(x.corps) + '</div>' : '') + (x.signature ? '<span class="sg">' + champs(x.signature) + '</span>' : '') + '</div>';
+      } else if(f === "post" && Array.isArray(x.posts) && x.posts.length){
+        c = '<div class="pc-posts">' + x.posts.map(function(p){ return '<div class="pc-post">' + (p.quand ? '<span class="qd">' + esc(p.quand) + '</span>' : '') +
+          '<div class="pp-h"><i>' + esc(ini) + '</i><div><b>' + esc(page) + '</b><span>' + esc(p.canal || x.canal || "Publication") + '</span></div></div>' + paras(p.texte) + '</div>'; }).join("") + '</div>';
+      } else if(f === "article" && x.corps){
+        c = '<div class="pc-art">' + (x.rubrique ? '<span class="rb">' + esc(x.rubrique) + '</span>' : '') + '<h4>' + champs(x.titreTexte || x.titre) + '</h4>' + paras(x.corps) + '</div>';
+      } else { c = x.texte ? '<div class="pc-txt">' + paras(x.texte) + '</div>' : ''; }
+      return '<article class="pc rv" id="p' + (n + 1) + '"><header><b>' + (n + 1) + '</b><div><span class="ty">' + esc(x.genre || nomType(x.type, O)) + (x.n > 1 ? ' × ' + x.n : '') + '</span><h3>' + esc(x.titre) + '</h3>' +
+        (x.note ? '<p class="pc-note">' + champs(x.note) + '</p>' : '') + '</div></header>' + c + '</article>';
+    }
+    function piecesDabord(PC){
+      var px = prixFr(PC.prix), objet = PC.objet || "Oui, préparez-les";
+      var oui = 'mailto:' + esc(mail) + '?subject=' + encodeURIComponent(objet + " (" + (D.nom || "") + ")") + '&amp;body=' + encodeURIComponent("Bonjour,\n\nOui, vous pouvez préparer ces pièces pour " + (D.nom || "nous") + ".\n\n");
+      /* couverture courte : le titre, une phrase, et les pièces en raccourcis */
+      h.push('<section class="couv court"><svg class="fil-fond" viewBox="0 0 900 700" aria-hidden="true"><path pathLength="1" d="M60 640C150 460 260 120 360 90C470 58 520 190 430 330C360 440 300 560 390 600C500 650 610 470 700 330C760 240 820 220 860 260"/></svg><div class="w">' +
+        '<p class="pour"><i></i>Préparé pour ' + esc(D.nom) + '</p>' +
+        '<h1>' + lettres(D.titre || "Déjà prêt,") + '<span class="it">' + (D.sousTitre ? esc(D.sousTitre) : 'à <u>relire</u>.') + '</span></h1>' +
+        '<p class="accroche rv">' + esc(D.accroche) + '</p>' +
+        '<ul class="raccourcis rv" style="--k:1">' + items.map(function(x, n){ return '<li><a href="#p' + (n + 1) + '"><b>' + (n + 1) + '</b>' + esc(x.titre) + '</a></li>'; }).join("") +
+        '<li class="rc-px"><a href="#commande"><b>€</b>' + px + ', sans abonnement</a></li></ul>' +
+        '</div></section>');
+      /* les pièces, entières */
+      h.push('<section class="fe blanc" id="pieces"><div class="w"><div class="pcs">' + items.map(piece).join("") + '</div>' +
+        (D.mois && D.mois.note ? '<p class="pcs-note rv">' + champs(D.mois.note) + '</p>' : '') + '</div></section>');
+      /* le prix et le oui */
+      h.push('<section class="fe encre" id="commande"><div class="w"><h2 class="rv">' + px + ',<span class="it">une fois, <u>sans abonnement</u>.</span></h2>' +
+        '<p class="lead rv">' + esc(PC.texte || "") + '</p>' +
+        '<div class="pts">' + [["Vous relisez d’abord", "Rien n’est publié ni imprimé sans votre accord. Deux allers-retours de corrections sont compris."],
+          ["Tout vous reste", "Les textes et les fichiers sont à vous, que la suite se fasse avec Fill ou non."],
+          [coll ? "Une facture, sur Chorus Pro" : "Une facture, une fois", coll ? "Déposée à la livraison. TVA non applicable, art. 293 B du CGI." : "Réglée à la commande, par virement ou par carte. TVA non applicable, art. 293 B du CGI."]
+        ].map(function(p, n){ return '<div class="pt rv" style="--k:' + n + '"><i></i><b>' + esc(p[0]) + '</b><span>' + esc(p[1]) + '</span></div>'; }).join("") + '</div>' +
+        '<div class="bts rv" data-suite style="margin-top:30px"><a class="bt clair" href="' + oui + '" data-oui>Répondre oui par e-mail' + ar() + '</a><a class="bt clair" href="' + esc(rdv) + '" target="_blank" rel="noopener">En parler de vive voix' + ar() + '</a></div></div></section>');
+      /* ce que nous avons vu : court, après les pièces */
+      if((D.constats || []).length){
+        h.push('<section class="fe sable" id="vu"><div class="w"><h2 class="rv">Ce que nous avons vu<span class="it">en ligne, <u>sans rien demander</u>.</span></h2>' +
+          '<div class="constats">' + D.constats.map(function(c, n){
+            var et = {bien:"Tenu", moyen:"À reprendre", absent:"Absent"}[c.etat] || "À reprendre";
+            return '<article class="cs ' + esc(c.etat || "moyen") + ' rv" style="--k:' + n + '"><span class="et"><i></i>' + et + '</span><h3>' + esc(c.titre) + '</h3><p>' + esc(c.texte) + '</p>' + (url(c.lien) ? '<a class="voir" href="' + esc(url(c.lien)) + '" target="_blank" rel="noopener">Voir la page ' + lienExt() + '</a>' : '') + '</article>';
+          }).join("") + '</div></div></section>');
+      }
+      /* la suite possible, en une rubrique */
+      h.push('<section class="fe lav" id="suite"><div class="w"><h2 class="rv">Et ensuite,<span class="it">seulement si <u>vous le souhaitez</u>.</span></h2>' +
+        '<p class="lead rv">Fill peut tenir ' + (coll ? "la communication de la commune" : "votre communication") + ' chaque mois, à prix fixe : site, réseaux, lettre d’information, affiches. Le premier mois est sans engagement.</p>' +
+        '<div class="aut">' + O.formules.map(function(f, i){ return '<div class="aut-c rv" style="--k:' + i + '"><p class="nom">' + esc(f.nom) + '</p>' + (f.court ? '<p class="court">' + esc(f.court) + '</p>' : '') +
+          '<p class="px"><b>' + nb(f.prix) + '&nbsp;€</b><span>par mois, ' + f.unites + '&nbsp;unités</span></p></div>'; }).join("") + '</div>' +
+        '<div class="bts rv"><a class="bt clair" href="' + FILL + '/formules/" target="_blank" rel="noopener">Comparer les formules' + ar() + '</a></div></div></section>');
+      if((D.faq || []).length){
+        h.push('<section class="fe blanc" id="questions"><div class="w"><h2 class="rv">Questions<span class="it">les plus <u>fréquentes</u>.</span></h2><div class="faq">' +
+          D.faq.map(function(x, n){ return '<details class="rv" style="--k:' + (n % 4) + '"><summary>' + esc(x.q) + '<i aria-hidden="true"></i></summary><div class="r">' + esc(x.r) + '</div></details>'; }).join("") + '</div></div></section>');
+      }
+      h.push('<section class="fe encre" id="echange"><div class="w ech"><div><h2 class="rv">Une question<span class="it">avant de <u>répondre</u> ?</span></h2>' +
+        '<div class="qui rv" style="--k:1"><img src="' + FILL + '/assets/img/ewen-s.webp" alt="" width="64" height="64" loading="lazy"><p><b>Ewen Soupault</b> a préparé ce dossier et traite chaque demande. Fill est un service de Studio ES, en Bretagne.</p></div></div>' +
+        '<div class="bts rv" style="--k:2"><a class="bt clair" href="' + esc(rdv) + '" target="_blank" rel="noopener">Prendre rendez-vous' + ar() + '</a><a class="bt clair" href="mailto:' + esc(mail) + '?subject=' + encodeURIComponent("Fill, " + (D.nom || "")) + '">Écrire un message' + ar() + '</a></div></div></section>');
+      h.push('<footer class="pied"><div class="w"><span>Dossier préparé le ' + dateFr(D.date) + ' · Fill, un service <a href="https://studioes.fr">Studio ES</a></span><span><a href="' + FILL + '">fill.studioes.fr</a> · <a href="' + FILL + '/conditions/">Conditions</a> · <a href="https://studioes.fr/conditions/">Mentions légales</a></span></div></footer>');
+    }
   }
 
   /* espaces insécables avant : ; ? ! » et après « */
