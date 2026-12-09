@@ -38,6 +38,12 @@ Chaque élément de `mois.items` est une pièce : `type`, `n`, `titre`, plus
 
 Ce qui reste à fixer avec eux s'écrit entre crochets dans n'importe quel texte de pièce : `[date]`, `[heure]`, `[salle]`. La page l'affiche en pastille orange ; `mois.note` l'explique en une ligne. `page` (facultatif) : nom du compte affiché sur les publications (sinon `nom`). Modèle : `mairie-de-ploudaniel-243uhc`.
 
+## Charte du prospect (9 décembre 2026)
+
+Les pièces d'un dossier sont habillées à l'identité actuelle du prospect, jamais à celle de Fill : `charte` : {`logo` (adresse https de leur logo), `couleurs` (une à trois couleurs hexadécimales), `police` (facultatif, nom d'une police Google de titrage, jamais une manuscrite)}. La page prend la plus sombre pour les aplats, la plus claire en accent, met le logo en pied de carte et en avatar des publications, et ajoute seule la mention « Pièces réalisées à partir de l'identité actuelle de votre site ».
+
+Relevé par la base, sans lecture de page : `select public.charte_demander('<id de la carte>', '<adresse du site>')` pour toutes les cartes à dossier de la fournée, puis 40 secondes plus tard `select public.charte_lire('<id de la carte>')`, qui rend {etat, logo, couleurs, police, source}. `source` « logo » ou « icône » : couleurs tirées des pixels du logo, sûres. « feuilles de style » : moins sûr, à ne garder que si elles concordent avec le nom ou le métier. Contrôles avant d'écrire `charte` : le nom du fichier du logo désigne bien leur logo (pas un label, un partenaire, une icône de réseau ni une image technique), sinon `charte` sans `logo` ; aucune couleur sûre : pas de `couleurs` (les pièces restent en noir et blanc) ; état « echec » : pas de `charte`.
+
 ## Bon de commande (`<slug>/commande/`)
 
 Copier `_modele-commande/index.html` dans `<slug>/commande/index.html`, puis écrire `<slug>/commande/data.json` (chiffré : `python3 outils/dossier.py ecrire <slug>/commande /tmp/commande.json --cle <clé du dossier>`, même clé que le dossier pour un seul lien à retenir).

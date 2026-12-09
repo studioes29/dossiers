@@ -76,6 +76,8 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     var meta = [d.secteur, d.ville].filter(Boolean).join(", ");
     /* sommaire de la couverture : les rubriques réellement présentes, dans l'ordre de lecture (les pistes ne sont détaillées qu'une fois, plus bas) */
     var sommaire = [];
+    var plan = (!cl && d.plan && (d.plan.vues || []).length) ? d.plan : null;
+    if(plan) sommaire.push(["plan", plan.titre || "Le plan de prise de vue"]);
     if((d.constats || []).length) sommaire.push(["constats", d.titreConstats || "Ce que nous avons relevé"]);
     if(pis.length) sommaire.push(["pistes", d.titrePistes || (pis.length > 1 ? "Les pistes proposées" : "La piste proposée")]);
     if(a) sommaire.push(["prix", "Votre projet chiffré"]);
@@ -95,6 +97,13 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       if(lv.length || dc.length) sec("livrables", "Livrables et documents", "à télécharger.", "",
         '<div class="ct2 docs">' + lv.concat(dc).map(function(x, n){ return '<a class="ca rv" style="--i:' + n + '" href="' + url(x.u) + '" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24">' + '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>' + '</svg></i><span><b>' + esc(x.t) + '</b><span>' + esc(x.s || (x.d ? dateFr(x.d) : "")) + '</span></span>' + AR + '</a>'; }).join("") + '</div>');
     }
+
+    /* le plan de prise de vue annoncé dans le message : en premier, lisible d'un coup d'œil, avec le prix et la réponse */
+    if(plan){ var ml = (d.contact && d.contact.mail) || "contact@studioes.fr";
+      sec("plan", plan.titre || "Le plan de prise de vue", plan.sous || "", plan.intro || "",
+        '<ul class="tirets plan rv">' + plan.vues.map(function(v){ return '<li><b>' + esc(v.t) + '</b>' + (v.texte ? ' : ' + esc(v.texte) : '') + '</li>'; }).join("") + '</ul>' +
+        (plan.prix ? '<p class="prochain rv"><b>' + esc(plan.prix) + '</b> ' + esc(plan.inclus || "") + '</p>' : '') +
+        '<div class="row rv" style="margin-top:22px"><a class="btn" href="mailto:' + esc(ml) + '?subject=' + encodeURIComponent((plan.objet || "Oui pour le reportage") + " (" + (d.nom || "") + ")") + '">' + esc(plan.bouton || "Bloquer une date par e-mail") + ' ' + AR + '</a></div>'); }
 
     if(!cl && (d.constats || []).length){ var cs = d.constats.slice(0, 4);
       sec("constats", d.titreConstats || "Ce que nous avons relevé", d.sousConstats || (d.titreConstats ? "" : "en vous cherchant."), d.texteConstats || "Votre site, vos réseaux, et ce que l'on trouve en tapant votre nom : ce qui fonctionne, ce qui manque.",

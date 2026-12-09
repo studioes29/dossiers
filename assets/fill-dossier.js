@@ -227,6 +227,8 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       z.insertAdjacentHTML("afterbegin", '<a class="bt" href="commande/' + (location.hash || "") + '">Signer le bon de commande' + ar() + '</a>');
       var sb = z.querySelector('a[href^="commande/"]'); if(sb) sb.addEventListener("click", function(){ evenement("clic-signer"); });
     }).catch(function(){});
+    /* un logo qui ne se charge pas disparaît sans laisser de cadre vide */
+    app.addEventListener("error", function(ev){ var t = ev.target; if(t && t.hasAttribute && t.hasAttribute("data-lg")){ var av = t.closest(".av"); (av || t).remove(); } }, true);
     ancres(app);
     typo(app);
     animer();
@@ -239,18 +241,32 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       var f = x.forme || ({post:"post", actu:"article", news:"article", presse:"article", page:"article", bulletin:"article"}[x.type]) || "texte", c = "";
       var page = D.page || D.nom || "", ini = (page.replace(/^(commune|mairie|ville)\s+(de\s+|d['’])/i, "").charAt(0) || "F").toUpperCase();
       if(f === "carte" || f === "invitation"){
-        c = '<div class="pc-vis ' + f + '">' + (x.sur ? '<span class="sur">' + champs(x.sur) + '</span>' : '') + '<b>' + champs(x.gros || x.titre) + '</b>' + (x.sous ? '<em>' + champs(x.sous) + '</em>' : '') +
-          (x.corps ? '<div class="cp">' + paras(x.corps) + '</div>' : '') + (x.signature ? '<span class="sg">' + champs(x.signature) + '</span>' : '') + '</div>';
+        c = (C1 || LOGO2 ? '<div class="pc-cadre ' + f + '"><div class="pc-vis ' + f + '">' : '<div class="pc-vis ' + f + '">') + (x.sur ? '<span class="sur">' + champs(x.sur) + '</span>' : '') + '<b>' + champs(x.gros || x.titre) + '</b>' + (x.sous ? '<em>' + champs(x.sous) + '</em>' : '') +
+          (x.corps ? '<div class="cp">' + paras(x.corps) + '</div>' : '') + (C1 || LOGO2 ? '</div><div class="pc-pied">' + logoImg("lg2") + (x.signature ? '<span class="sg">' + champs(x.signature) + '</span>' : '') + '</div></div>' : (x.signature ? '<span class="sg">' + champs(x.signature) + '</span>' : '') + '</div>');
       } else if(f === "post" && Array.isArray(x.posts) && x.posts.length){
         c = '<div class="pc-posts">' + x.posts.map(function(p){ return '<div class="pc-post">' + (p.quand ? '<span class="qd">' + esc(p.quand) + '</span>' : '') +
-          '<div class="pp-h"><i>' + esc(ini) + '</i><div><b>' + esc(page) + '</b><span>' + esc(p.canal || x.canal || "Publication") + '</span></div></div>' + paras(p.texte) + '</div>'; }).join("") + '</div>';
+          '<div class="pp-h">' + (LOGO2 ? '<span class="av">' + logoImg("") + '</span>' : '<i>' + esc(ini) + '</i>') + '<div><b>' + esc(page) + '</b><span>' + esc(p.canal || x.canal || "Publication") + '</span></div></div>' + paras(p.texte) + '</div>'; }).join("") + '</div>';
       } else if(f === "article" && x.corps){
         c = '<div class="pc-art">' + (x.rubrique ? '<span class="rb">' + esc(x.rubrique) + '</span>' : '') + '<h4>' + champs(x.titreTexte || x.titre) + '</h4>' + paras(x.corps) + '</div>';
       } else { c = x.texte ? '<div class="pc-txt">' + paras(x.texte) + '</div>' : ''; }
       return '<article class="pc rv" id="p' + (n + 1) + '"><header><b>' + (n + 1) + '</b><div><span class="ty">' + esc(x.genre || nomType(x.type, O)) + (x.n > 1 ? ' × ' + x.n : '') + '</span><h3>' + esc(x.titre) + '</h3>' +
         (x.note ? '<p class="pc-note">' + champs(x.note) + '</p>' : '') + '</div></header>' + c + '</article>';
     }
+    /* charte du prospect : {logo, couleurs:[principale, accent…], police} relevée sur son site ; elle habille les pièces, jamais le cadre Fill */
+    function hexOk(c){ return /^#[0-9a-f]{6}$/i.test(c || "") ? c : ""; }
+    function clair(c){ var r = parseInt(c.substr(1, 2), 16), g = parseInt(c.substr(3, 2), 16), b = parseInt(c.substr(5, 2), 16); return (r * 299 + g * 587 + b * 114) / 1000 > 150; }
+    function luma(c){ return (parseInt(c.substr(1, 2), 16) * 299 + parseInt(c.substr(3, 2), 16) * 587 + parseInt(c.substr(5, 2), 16) * 114) / 1000; }
+    /* la couleur la plus sombre porte les aplats, la plus claire sert d'accent */
+    var CH, CO, C1, C2, LOGO2, POL;
+    function lireCharte(){ CH = D.charte || {}; CO = (CH.couleurs || []).filter(hexOk).slice(0, 3).sort(function(a, b){ return luma(a) - luma(b); }), C1 = CO[0] || ""; C2 = CO[CO.length - 1] || C1; LOGO2 = url(String(CH.logo || "").replace(/^http:/i, "https:"));
+      POL = /^[A-Za-z0-9 ]{2,40}$/.test(CH.police || "") ? CH.police : ""; }
+    function styleCharte(){ if(!C1) return ""; var t1 = clair(C1) ? "#1A1A1A" : "#FFFFFF";
+      var acc = (C2 !== C1 && Math.abs(luma(C2) - luma(C1)) > 80) ? C2 : t1;
+      return ' style="--cp:' + C1 + ';--cpt:' + t1 + ';--cem:' + acc + ';--ca:' + C2 + ';--cat:' + (clair(C2) ? "#1A1A1A" : "#FFFFFF") + ';--cpf:' + (clair(C1) ? "#1A1A1A" : C1) + (POL ? ";--pol:'" + POL + "'" : "") + '"'; }
+    function logoImg(cl){ return LOGO2 ? '<img class="' + cl + '" src="' + esc(LOGO2) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-lg>' : ''; }
     function piecesDabord(PC){
+      lireCharte();
+      if(POL){ var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(POL).replace(/%20/g, "+") + ":wght@400;600;700;800&display=swap"; document.head.appendChild(lk); }
       var px = prixFr(PC.prix), objet = PC.objet || "Oui, préparez-les";
       var oui = 'mailto:' + esc(mail) + '?subject=' + encodeURIComponent(objet + " (" + (D.nom || "") + ")") + '&amp;body=' + encodeURIComponent("Bonjour,\n\nOui, vous pouvez préparer ces pièces pour " + (D.nom || "nous") + ".\n\n");
       /* couverture courte : le titre, une phrase, et les pièces en raccourcis */
@@ -262,8 +278,9 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
         '<li class="rc-px"><a href="#commande"><b>€</b>' + px + ', sans abonnement</a></li></ul>' +
         '</div></section>');
       /* les pièces, entières */
-      h.push('<section class="fe blanc" id="pieces"><div class="w"><div class="pcs">' + items.map(piece).join("") + '</div>' +
-        (D.mois && D.mois.note ? '<p class="pcs-note rv">' + champs(D.mois.note) + '</p>' : '') + '</div></section>');
+      h.push('<section class="fe blanc" id="pieces"><div class="w"><div class="pcs' + (C1 ? ' charte' : '') + '"' + styleCharte() + '>' + items.map(piece).join("") + '</div>' +
+        (C1 || LOGO2 ? '<p class="pcs-note rv">Pièces réalisées à partir de l’identité actuelle de votre site (logo' + (C1 ? ', couleurs' : '') + (POL ? ', police' : '') + '). Elles suivent votre charte graphique dès que vous la transmettez.</p>' : '') +
+        (D.mois && D.mois.note ? '<p class="pcs-note rv" style="margin-top:6px">' + champs(D.mois.note) + '</p>' : '') + '</div></section>');
       /* le prix et le oui */
       h.push('<section class="fe encre" id="commande"><div class="w"><h2 class="rv">' + px + ',<span class="it">une fois, <u>sans abonnement</u>.</span></h2>' +
         '<p class="lead rv">' + esc(PC.texte || "") + '</p>' +

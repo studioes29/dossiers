@@ -697,3 +697,8 @@ details.aussi[open] summary::after{content:" −"}
 details.aussi summary::-webkit-details-marker{display:none}
 details.aussi ul{margin-top:12px}
 .cv2 .rcs .rct{font-size:clamp(19px,2vw,24px)}
+
+/* plan de prise de vue */
+.tirets.plan{display:grid;gap:10px;max-width:74ch}
+.tirets.plan li{line-height:1.5}
+.tirets.plan b{font-weight:700}

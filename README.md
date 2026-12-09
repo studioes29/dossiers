@@ -20,6 +20,10 @@ Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `_modele-comma
 
 Pour modifier un dossier chiffré : `python3 outils/dossier.py lire <slug> --cle <clé> > /tmp/<slug>.json`, modifier, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>.json --cle <clé>` (même clé : le lien envoyé reste valable).
 
+## Dossier photo : le plan de prise de vue d'abord (9 décembre 2026)
+
+Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`sous`, `intro` (une phrase), `vues` : [{`t`, `texte`}] (une ligne par image à faire, avec leurs lieux et leurs produits), `prix` (« À partir de 250 €. »), `inclus`, `objet` (objet du mail de réponse)}. La rubrique s'affiche en premier, avant les constats, avec le bouton « Bloquer une date par e-mail ». `accroche` : une phrase qui dit ce qu'il y a en dessous.
+
 ## Outil `outils/dossier.py`
 
 Python 3 et la bibliothèque `cryptography` (`pip install cryptography`). À lancer depuis la racine du dépôt.

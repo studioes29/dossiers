@@ -304,3 +304,22 @@ h1 .m{display:inline-block;opacity:0;transform:translateY(.4em);animation:roule 
   .pc-post{padding:18px 18px 20px}
 }
 @media print{.pc{break-inside:avoid}}
+
+/* charte du prospect sur les pièces */
+.pc-cadre{border-radius:var(--r2);overflow:hidden;background:var(--blanc);box-shadow:inset 0 0 0 1px var(--ln2)}
+.pc-cadre .pc-vis{border-radius:0;box-shadow:none}
+.pc-pied{display:flex;align-items:center;gap:22px;padding:18px clamp(22px,4.4vw,52px);background:var(--blanc)}
+.pc-pied .lg2{flex:none;max-height:54px;max-width:150px;width:auto;height:auto;object-fit:contain}
+.pc-pied .sg{font:500 clamp(13px,1.4vw,15px)/1.45 var(--f);color:var(--encre);max-width:52ch}
+.pc-cadre.invitation .pc-pied{border-top:1px solid var(--ln)}
+.pp-h .av{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--blanc);box-shadow:inset 0 0 0 1px var(--ln2);overflow:hidden}
+.pp-h .av img{width:100%;height:100%;object-fit:contain;padding:4px}
+.pcs.charte .pc-vis b{font-family:var(--pol,var(--d)),var(--d)}
+.pcs.charte .pc-vis.carte{background:var(--cp);color:var(--cpt)}
+.pcs.charte .pc-vis.carte .sur{color:var(--cpt);opacity:.86}
+.pcs.charte .pc-vis.carte em{color:var(--cem)}
+.pcs.charte .pc-vis.carte .champ{background:rgba(255,255,255,.2);color:var(--cpt)}
+.pcs.charte .pc-vis.invitation b{color:var(--cpf)}
+.pcs.charte .pc-vis.invitation{box-shadow:inset 0 6px 0 var(--ca)}
+.pcs.charte .pc-art .rb{color:var(--cpf)}
+.pcs.charte .pc-art{box-shadow:inset 4px 0 0 var(--cp),0 1px 0 var(--ln)}
