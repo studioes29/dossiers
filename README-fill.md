@@ -1,7 +1,7 @@
 # Dossiers Fill
 
 Modèle : `_modele-fill/index.html` (à copier tel quel dans `<slug>/index.html`), puis `<slug>/data.json`.
-Rendu : `assets/fill-dossier.js` et `.css`. Prix et unités lus sur https://fill.studioes.fr/assets/offre.js ; le repli intégré porte les prix publics confirmés : Essentiel 490 € par mois (10 unités), Régulier 990 € (22), Soutenu 1 890 € (45), aucune mise en place, Relais 690 € par semaine ou 2 490 € par mois. Les prix s'affichent « € par mois », avec « TVA non applicable, art. 293 B du CGI ».
+Rendu : `assets/fill-dossier.js` et `.css`. Prix et unités lus sur https://fill.studioes.fr/assets/offre.js ; le repli intégré porte l'offre du 13 novembre 2026 : Essentiel 490 € par mois (15 unités), Régulier 990 € (35), Soutenu 1 890 € (75), unité à 39 €, Relais 690 € par semaine ou 2 490 € par mois. Les prix s'affichent « € par mois », avec « TVA non applicable, art. 293 B du CGI ».
 Exemples fictifs : `exemple-fill/` (abonnement, avec `commande/`), `exemple-fill-relais/` (commune qui recrute).
 
 ## Publication
@@ -21,6 +21,22 @@ Exemples fictifs : `exemple-fill/` (abonnement, avec `commande/`), `exemple-fill
   types : post, actu, agenda, presse, news, page, gabarit, affiche, flyer, bulletin, photo, point, moder (jamais video)
 - `formule` : essentiel | regulier | soutenu | relais (sinon calculée sur les unités du mois) ; `pourquoi` : 1 à 2 phrases
 - `faq` (facultatif) : [{`q`, `r`}] ; `contact` : {`rdv`, `mail`}
+
+## Dossier avec première commande : les pièces d'abord (9 décembre 2026)
+
+Dès que `premiereCommande` : {`prix`, `texte`, `objet` (facultatif, objet du mail « oui »)} est présent, la page change d'ordre : couverture courte (titre, une phrase, les pièces en raccourcis et le prix), **les pièces entières**, le prix et « Répondre oui par e-mail », puis les constats, l'abonnement en une rubrique, les questions du dossier. Les rubriques « Comment ça marche », « Un mois avec Fill », la carte de formule et le cadre n'apparaissent plus.
+
+Règle : le message dit « j'ai préparé… », le dossier doit donc montrer chaque pièce **entièrement rédigée**, lisible sans cliquer, avec les faits de la structure (noms, lieux, chantiers, rendez-vous lus sur leur site). Une phrase d'exemple entre guillemets ou la description d'une pièce (« une lettre à vos clients : les vœux, l'anniversaire… ») n'est pas une pièce. `accroche` : une seule phrase qui dit ce qu'il y a en dessous.
+
+Chaque élément de `mois.items` est une pièce : `type`, `n`, `titre`, plus
+- `genre` (facultatif) : le nom affiché au-dessus du titre (« Carte de vœux », « Invitation ») à la place du nom du type ;
+- `note` (facultatif) : une ligne sous le titre (à quoi sert la pièce, ce qu'il reste à fournir) ;
+- `forme` : "carte" (visuel sombre) ou "invitation" (visuel clair), avec `sur` (petite ligne du haut), `gros` (le grand mot), `sous` (ligne en italique), `corps` (paragraphes séparés par une ligne vide), `signature` ;
+- `forme` "post" (par défaut pour le type post) : `canal` (« Facebook », « Instagram », « LinkedIn ») et `posts` : [{`quand`, `texte`}], une entrée par publication, texte complet ;
+- `forme` "article" (par défaut pour actu, news, presse, page, bulletin) : `rubrique`, `titreTexte`, `corps` (texte complet, paragraphes séparés par une ligne vide) ;
+- sans ces champs, `texte` est affiché tel quel (anciens dossiers).
+
+Ce qui reste à fixer avec eux s'écrit entre crochets dans n'importe quel texte de pièce : `[date]`, `[heure]`, `[salle]`. La page l'affiche en pastille orange ; `mois.note` l'explique en une ligne. `page` (facultatif) : nom du compte affiché sur les publications (sinon `nom`). Modèle : `mairie-de-ploudaniel-243uhc`.
 
 ## Bon de commande (`<slug>/commande/`)
 
