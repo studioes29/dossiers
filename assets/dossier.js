@@ -55,7 +55,43 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     if(/site|web|page|refonte/.test(s)) return "web";
     return "ph"; }
   function lettres(t){ var k = 0; return esc(t).split(" ").map(function(m){ return '<span class="m" style="--k:' + (k++) + '">' + m + '</span>'; }).join(" "); }
+  var QUESTIONNAIRES = {
+    saison: [
+      {q:"Qui valide les fichiers, et qui est votre contact au quotidien ?", aide:"Nom, fonction, téléphone. Une seule personne si c'est la même.", court:true},
+      {q:"Vos logos et votre charte graphique", aide:"Un lien de téléchargement suffit.", court:true},
+      {q:"Période couverte et nombre d'événements", court:true},
+      {q:"Pour chaque événement : titre, date, horaire, lieu, tarifs, mentions obligatoires, crédits photo", aide:"Un tableau ou un lien vers votre fichier convient."},
+      {q:"Vos textes : édito, présentation du lieu, informations pratiques", aide:"Billetterie, accès, contacts."},
+      {q:"Partenaires dont le logo doit figurer", aide:"Avec un lien vers leurs fichiers."},
+      {q:"Format de la brochure, nombre de pages estimé et tirage", court:true},
+      {q:"Votre imprimeur, et la date à laquelle il doit recevoir le fichier", court:true},
+      {q:"Date de diffusion de la brochure et date de lancement de la saison", court:true},
+      {q:"Déclinaisons : vos réseaux, votre site, votre billetterie, vos écrans", aide:"Avec leurs formats s'ils sont imposés."},
+      {q:"Photographie : les soirées à couvrir, les accès et les contraintes des artistes"}
+    ],
+    audit: [
+      {q:"Services concernés, avec le nom du référent et le nombre d'agents de chacun"},
+      {q:"Vos logiciels métier et votre prestataire informatique", aide:"Finances, ressources humaines, état civil, portail famille, gestion des courriers."},
+      {q:"Dans chaque service, les trois tâches qui prennent le plus de temps"},
+      {q:"Ce qui se ressaisit d'un logiciel à l'autre ou d'un support à l'autre"},
+      {q:"Les tableaux tenus à la main et les relances qui reviennent chaque mois"},
+      {q:"Vos contraintes : hébergement, délégué à la protection des données, contrats en cours avec des éditeurs"},
+      {q:"Dates possibles pour les demi-journées et agents disponibles", court:true},
+      {q:"Une enveloppe est-elle déjà prévue pour des outils en 2027 ?", court:true}
+    ]
+  };
+  /* envoi du questionnaire : une seule fois, au service formulaire (accusé de réception au client, fiche Hors-champ) */
+  document.addEventListener("submit", function(ev){ var f = ev.target; if(!f.matches || !f.matches("form.qz")) return; ev.preventDefault();
+    var m = f.querySelector("#qzm"), err = f.querySelector(".qz-err"), bt = f.querySelector("button");
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.value.trim())){ err.textContent = "Indiquez votre adresse e-mail pour recevoir la confirmation."; err.hidden = false; m.focus(); return; }
+    var c = {_subject:"Questionnaire de cadrage (" + f.dataset.qz + ") : " + (window.__nomDossier || ""), Dossier:location.pathname.split("/")[1] || ""};
+    [].forEach.call(f.elements, function(x){ if(x.name && x.value.trim()) c[x.name] = x.value.trim(); });
+    bt.disabled = true; err.hidden = true;
+    fetch("https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/formulaire", {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"}, body:JSON.stringify(c)})
+      .then(function(r){ if(!r.ok) throw 0; f.hidden = true; f.nextElementSibling.hidden = false; })
+      .catch(function(){ bt.disabled = false; err.textContent = "L'envoi n'a pas abouti. Réessayez, ou écrivez à contact@studioes.fr."; err.hidden = false; }); });
   function rendre(d){
+    window.__nomDossier = d.nom || "";
     document.title = (d.nom || "Dossier") + " · Studio ES";
     var ct = d.contact || {}, rdv = url(ct.rdv) || "https://cal.com/studioes/30min", mail = /^[^@\s]+@[^@\s]+$/.test(ct.mail || "") ? ct.mail : "contact@studioes.fr";
     var a = d.configurateur && (d.configurateur.etapes || []).length, ots = (d.outils || []).filter(function(x){ return OUTILS[x.type]; }).slice(0, 4);
@@ -94,6 +130,12 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       sec("projet", cl.titre || "Votre projet", cl.sous || "où nous en sommes.", cl.message || "",
         (et.length ? '<ol class="etp rail suivi" style="--n:' + Math.min(4, et.length) + '">' + et.map(function(x, n){ return '<li class="gd' + (x.fait ? ' fait' : '') + (x.encours ? ' cours' : '') + '" style="--i:' + n + '"><i>' + (x.fait ? '✓' : n + 1) + '</i><b>' + esc(x.t) + '</b><span>' + esc(x.fait ? (x.d ? "Fait le " + dateFr(x.d) : "Fait") : x.d ? "Prévu le " + dateFr(x.d) : x.encours ? "En cours" : "À venir") + (x.texte ? ". " + esc(x.texte) : "") + '</span></li>'; }).join("") + '</ol>' : '') +
         (cl.prochain ? '<p class="prochain rv"><b>Prochain rendez-vous</b> ' + esc(cl.prochain) + '</p>' : ''));
+      /* questionnaire de cadrage : "client.questionnaire" vaut "saison", "audit" ou une liste [{q, aide, court}] ; les réponses partent au service formulaire */
+      var qz = Array.isArray(cl.questionnaire) ? cl.questionnaire : QUESTIONNAIRES[cl.questionnaire] || null;
+      if(qz && qz.length) sec("cadrage", "Questionnaire de cadrage", "à remplir une seule fois.", "Vos réponses nous arrivent directement : rien à renvoyer par mail. Laissez vide ce que vous ne savez pas encore.",
+        '<form class="qz rv" novalidate data-qz="' + esc(typeof cl.questionnaire === "string" ? cl.questionnaire : "projet") + '">' + qz.map(function(x, n){ var id = "qz" + n;
+          return '<label class="qz-l" for="' + id + '"><b>' + esc(x.q) + '</b>' + (x.aide ? '<span>' + esc(x.aide) + '</span>' : '') + (x.court ? '<input id="' + id + '" name="' + esc(x.q) + '">' : '<textarea id="' + id + '" name="' + esc(x.q) + '" rows="3"></textarea>') + '</label>'; }).join("")
+        + '<label class="qz-l"><b>Votre adresse e-mail</b><input id="qzm" name="Email" type="email" autocomplete="email" required></label><input type="text" name="_honey" hidden tabindex="-1" autocomplete="off"><p class="qz-err" hidden></p><button class="btn" type="submit">Envoyer mes réponses ' + AR + '</button></form><div class="qz-ok" hidden><b>Réponses reçues.</b><span>Nous revenons vers vous sous 48 heures avec le calendrier du projet.</span></div>');
       if(lv.length || dc.length) sec("livrables", "Livrables et documents", "à télécharger.", "",
         '<div class="ct2 docs">' + lv.concat(dc).map(function(x, n){ return '<a class="ca rv" style="--i:' + n + '" href="' + url(x.u) + '" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24">' + '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>' + '</svg></i><span><b>' + esc(x.t) + '</b><span>' + esc(x.s || (x.d ? dateFr(x.d) : "")) + '</span></span>' + AR + '</a>'; }).join("") + '</div>');
     }
