@@ -20,6 +20,10 @@ Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `_modele-comma
 
 Pour modifier un dossier chiffré : `python3 outils/dossier.py lire <slug> --cle <clé> > /tmp/<slug>.json`, modifier, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>.json --cle <clé>` (même clé : le lien envoyé reste valable).
 
+## Fiche avant audit (`_modele-audit/`, 20 décembre 2026)
+
+Objet personnel des messages Audit aux directions générales : une page, dans la charte de la commune, qui relève sur son site cinq tâches récurrentes de services différents (pas seulement des démarches), avec le temps estimé et ce qu'un outil changerait, puis le prix de l'audit. Même circuit que les autres dossiers : copier `_modele-audit/index.html` dans `<slug>/index.html`, écrire le JSON en clair hors du dépôt, puis `python3 outils/dossier.py ecrire <slug> <fichier.json>`. Champs : `nom` (« la Ville de … »), `site`, `date`, `expire`, `theme` {`noir`, `accent`, `accent2`, `gris`, `police` (Google Fonts)}, `titre`, `lead` (le total en `**gras**`), `taches` : 5 {`service`, `titre`, `temps`, `unite`, `vu`, `outil`}, `audit` {`titre`, `texte`, `lignes` [[libellé, prix]], `bouton`, `lien`}, `pied` (facultatif). Rendu par `assets/audit.js` et `assets/audit.css`.
+
 ## Dossier photo : le plan de prise de vue d'abord (9 décembre 2026)
 
 Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`sous`, `intro` (une phrase), `vues` : [{`t`, `texte`}] (une ligne par image à faire, avec leurs lieux et leurs produits), `prix` (« À partir de 250 €. »), `inclus`, `objet` (objet du mail de réponse)}. La rubrique s'affiche en premier, avant les constats, avec le bouton « Bloquer une date par e-mail ». `accroche` : une phrase qui dit ce qu'il y a en dessous.

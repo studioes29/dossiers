@@ -1,0 +1,49 @@
+/* Fiche avant audit : couleurs et police de la commune, posées par data.json (theme) */
+/* Charte reprise du site de la Ville : noir, blanc, magenta, jaune ; Lato, titres en capitales ; tirets de couleur au-dessus et sous les titres */
+:root{--noir:#1D1D1B;--mag:#E6007E;--jaune:#F9C25D;--gris:#F2F2F2;--mu:#5B5B58;--ln:#E2E2DF;--f:"Lato",Arial,sans-serif}
+.vide{padding:80px 20px;text-align:center;font:400 17px/1.5 var(--f)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--noir);font:400 16px/1.55 var(--f);-webkit-font-smoothing:antialiased}
+.w{width:min(100% - 40px,920px);margin-inline:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.hd{background:var(--noir);color:#fff;padding:14px 0}
+.hd .w{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;letter-spacing:.02em}
+.hd b{font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.hd span{opacity:.7}
+.ti{padding:clamp(40px,7vw,72px) 0 clamp(28px,4vw,40px)}
+.ti h1{position:relative;margin:0;font:900 clamp(30px,5.4vw,52px)/1.04 var(--f);text-transform:uppercase;letter-spacing:-.01em;max-width:16em}
+.ti h1::before{content:"";display:block;width:64px;height:6px;margin-bottom:22px;background:linear-gradient(var(--mag),var(--mag)) 0 0/50px 6px no-repeat,linear-gradient(var(--mag),var(--mag)) 56px 0/8px 6px no-repeat}
+.ti h1::after{content:"";display:block;width:58px;height:5px;background:var(--jaune);margin-top:20px}
+.ti p{margin:22px 0 0;max-width:36em;font-size:clamp(16px,1.6vw,18px);color:var(--mu)}
+.ti p b{color:var(--noir)}
+
+
+.ta{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.t{background:var(--gris);padding:22px 22px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:start}
+.t .sv{grid-column:1/-1;justify-self:start;background:var(--noir);color:#fff;font:700 12px/1 var(--f);text-transform:uppercase;letter-spacing:.08em;padding:8px 11px}
+.t h2{margin:10px 0 0;font:900 clamp(18px,2vw,21px)/1.25 var(--f)}
+.t .h{margin:10px 0 0;text-align:right;white-space:nowrap}
+.t .h b{display:block;font:900 clamp(26px,3vw,32px)/1 var(--f);color:var(--mag)}
+.t .h small{font-size:13px;color:var(--mu)}
+.t dl{grid-column:1/-1;margin:12px 0 0;display:grid;gap:10px;border-top:1px solid var(--ln);padding-top:14px}
+.t dl div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:12px}
+.t dt{font-weight:700;font-size:14px}
+.t dd{margin:0;font-size:15px;color:var(--mu)}
+.t dd.o{color:var(--noir)}
+@media (max-width:560px){.t{padding:18px 16px}.t dl div{grid-template-columns:1fr;gap:2px}}
+
+
+.au{margin:clamp(40px,6vw,64px) 0 0;background:var(--noir);color:#fff;padding:clamp(40px,6vw,64px) 0}
+.au .w{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px 48px;align-items:end}
+.au h2{margin:0;font:900 clamp(26px,3.6vw,38px)/1.08 var(--f);text-transform:uppercase}
+.au h2::before{content:"";display:block;width:52px;height:6px;background:var(--mag);margin-bottom:18px}
+.au p{margin:16px 0 0;color:rgba(255,255,255,.75);max-width:30em}
+.au ul{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.18)}
+.au li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:15px}
+.au li b{font-weight:900;white-space:nowrap}
+.au a{display:inline-flex;align-items:center;gap:10px;margin-top:22px;background:var(--mag);color:#fff;text-decoration:none;font:700 15px/1 var(--f);text-transform:uppercase;letter-spacing:.05em;padding:16px 20px}
+.au a:hover{filter:brightness(.9)}
+.ft{padding:22px 0 34px;font-size:13px;color:var(--mu)}
+@media (max-width:720px){.au .w{grid-template-columns:1fr}}
