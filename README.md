@@ -32,6 +32,10 @@ Objet personnel des messages Audit aux directions générales : une page, dans l
 
 Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`sous`, `intro` (une phrase), `vues` : [{`t`, `texte`}] (une ligne par image à faire, avec leurs lieux et leurs produits), `prix` (« À partir de 250 €. »), `inclus`, `objet` (objet du mail de réponse)}. La rubrique s'affiche en premier, avant les constats, avec le bouton « Bloquer une date par e-mail ». `accroche` : une phrase qui dit ce qu'il y a en dessous.
 
+## Mesure du parcours (`assets/mesure.js`, 21 décembre 2026)
+
+Chargé par les quatre trames (dossier, dossier Fill, saison, audit). Sans cookie ni identifiant, il compte par dossier : page ouverte, 30 secondes lues, moitié, fin, clic rendez-vous, e-mail, téléphone, site, lien cassé. La base les relève chaque nuit (table `mesure_visite`). Pour exclure un appareil d'Ewen, y ouvrir une fois un dossier avec `?moi` avant le `#`.
+
 ## Outil `outils/dossier.py`
 
 Python 3 et la bibliothèque `cryptography` (`pip install cryptography`). À lancer depuis la racine du dépôt.
