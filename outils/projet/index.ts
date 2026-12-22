@@ -147,7 +147,7 @@ async function calcom(cle: string, b: any) {
   const x = b.payload ?? {}, type = String(b.triggerEvent ?? ""), q = x.attendees?.[0] ?? {}, email = net(q.email, 160).toLowerCase();
   if (!email || !/^BOOKING_(CREATED|RESCHEDULED|CANCELLED)$/.test(type)) return new Response("ok");
   const rep = Object.entries(x.responses ?? {}).map(([k, v]: any) => [net(v?.label ?? k, 80), net(typeof v?.value === "string" ? v.value : Array.isArray(v?.value) ? v.value.join(", ") : v?.value?.optionValue ?? "", 600)]).filter(([k, v]) => v && !/^(email|e-mail|name|nom|your_name|location|guests)$/i.test(k));
-  const quand = x.startTime ? new Date(x.startTime).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ") : "";
+  const quand = x.startTime ? new Date(x.startTime).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ").replace(" h 00", " h") : "";
   let { data: p } = await sb.from("projet").select("*").eq("email", email).eq("statut", "actif").order("maj", { ascending: false }).limit(1).maybeSingle();
   const texte = rep.map(([k, v]) => `${k} : ${v}`).join("\n");
   if (!p) { if (type === "BOOKING_CANCELLED") return new Response("ok");
