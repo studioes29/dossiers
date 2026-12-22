@@ -1,7 +1,7 @@
 // Suivi de projet (Studio ES et Fill) : la page unique du client (https://dossiers.studioes.fr/projet/#<jeton>), les
 // mails du suivi, les alertes à Ewen et les rendez-vous cal.com. Source : dossiers/outils/projet/ (dépôt studioes29/dossiers).
 //   POST {action, jeton, …}  depuis la page du client : lire, accepter, question, cadrage, relire, paiement
-//   POST ?cal=<clé>          depuis cal.com : réservation, report, annulation
+//   POST ?cal                 depuis cal.com : réservation, report, annulation
 //   POST {action:"tournee"}  (jeton pilote) : alertes à Ewen, mails dus, paiements à confirmer, rappels internes
 // Un mail automatique ne part que si Ewen a validé son modèle dans Hors-champ (table projet_modele).
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
@@ -142,10 +142,19 @@ async function page(req: Request, b: any) {
   return json({ erreur: "Action inconnue" }, 400);
 }
 
-async function calcom(cle: string, b: any) {
-  const { data: ok } = await sb.rpc("projet_cle_cal", { p: cle }); if (ok !== true) return new Response("Refusé", { status: 401 });
+// aucune clé à garder dans cal.com : chaque réservation annoncée est relue sur l'API publique de cal.com avant d'être prise en compte
+const reservationVraie = async (uid: string, email: string) => {
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(uid)) return false;
+  const r = await fetch(`https://api.cal.com/v2/bookings/${uid}`, { headers: { "cal-api-version": "2024-08-13" } });
+  if (!r.ok) { if (r.status === 404 || r.status === 400) return false; throw new Error(`cal.com ${r.status}`); }
+  const d = (await r.json().catch(() => ({})))?.data, l = Array.isArray(d) ? d : [d], hotes = l.flatMap((x: any) => x?.hosts ?? []).map((h: any) => h?.username).filter(Boolean);
+  const mails = l.flatMap((x: any) => [...(x?.attendees ?? []).map((y: any) => y?.email), x?.bookingFieldsResponses?.email]).filter(Boolean).map((m: string) => m.toLowerCase());
+  return (!hotes.length || hotes.includes("studioes")) && (!mails.length || mails.includes(email));
+};
+async function calcom(b: any) {
   const x = b.payload ?? {}, type = String(b.triggerEvent ?? ""), q = x.attendees?.[0] ?? {}, email = net(q.email, 160).toLowerCase();
   if (!email || !/^BOOKING_(CREATED|RESCHEDULED|CANCELLED)$/.test(type)) return new Response("ok");
+  if (!await reservationVraie(String(x.uid ?? ""), email)) return new Response("Réservation inconnue de cal.com", { status: 401 });
   const rep = Object.entries(x.responses ?? {}).map(([k, v]: any) => [net(v?.label ?? k, 80), net(typeof v?.value === "string" ? v.value : Array.isArray(v?.value) ? v.value.join(", ") : v?.value?.optionValue ?? "", 600)]).filter(([k, v]) => v && !/^(email|e-mail|name|nom|your_name|location|guests)$/i.test(k));
   const quand = x.startTime ? new Date(x.startTime).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ").replace(" h 00", " h") : "";
   let { data: p } = await sb.from("projet").select("*").eq("email", email).eq("statut", "actif").order("maj", { ascending: false }).limit(1).maybeSingle();
@@ -199,7 +208,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erreur: "Méthode" }, 405);
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {
-    if (u.searchParams.has("cal")) return await calcom(u.searchParams.get("cal") ?? "", b);
+    if (u.searchParams.has("cal")) return await calcom(b);
     if (b.action === "tournee") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
       return json(await tournee()); }
