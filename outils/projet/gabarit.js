@@ -37,7 +37,7 @@ const T = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" bord
 
 const encart = (e, m) => e ? `<table ${T} style="margin:8px 0 22px"><tr><td bgcolor="${m.encre}" style="background:${m.encre};border-radius:22px;padding:22px 24px">
         ${e.titre ? `<p style="margin:0 0 6px;font:italic 400 18px/1.3 ${SUITE};letter-spacing:-.02em;color:#C9C3BA">${e.titre}</p>` : ""}
-        <p style="margin:0;font:800 ${/@/.test(nu(e.texte)) ? 18 : 22}px/1.25 ${TITRES};letter-spacing:-.03em;word-break:break-word;color:${m.clair}">${e.texte}</p>
+        <p style="margin:0;font:800 ${/@/.test(nu(e.texte)) ? (nu(e.texte).length > 36 ? 13 : nu(e.texte).length > 26 ? 15 : 18) : 22}px/1.25 ${TITRES};letter-spacing:-.03em;word-break:break-word;color:${m.clair}">${e.texte}</p>
       </td></tr></table>` : "";
 
 const montants = (l, m) => `<table ${T} style="margin:6px 0 24px">
@@ -61,10 +61,10 @@ const nu = (t) => String(t ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").
 const lettres = (b) => `@font-face{font-family:'Bricolage Grotesque';font-weight:200 800;src:url(${b}/br.woff2) format('woff2')}@font-face{font-family:'Inter Tight';font-weight:100 900;src:url(${b}/it.woff2) format('woff2')}@font-face{font-family:Urbanist;font-style:italic;font-weight:100 900;src:url(${b}/ur-i.woff2) format('woff2')}`;
 
 // espaces insécables : ponctuation, guillemets, nombres et unités (jamais dans une balise ni une adresse)
-const insecables = (h) => h.replace(/>([^<]+)</g, (_, t) => ">" + t.replace(/ ([:;?!»€%])/g, "&nbsp;$1").replace(/« /g, "«&nbsp;").replace(/(\d) (h|heures?|€|unités?|mois|semaines?|jours?|minutes?|créneaux?)(?![a-zà-ÿ])/g, "$1&nbsp;$2") + "<");
+const insecables = (h) => h.replace(/>([^<]+)</g, (_, t) => ">" + t.replace(/ ([:;?!»€%])/g, "&nbsp;$1").replace(/« /g, "«&nbsp;").replace(/(\d) (h|heures?|€|unités?|mois|semaines?|jours?|minutes?|créneaux?)(?![a-zà-ÿ])/g, "$1&nbsp;$2").replace(/(\d(?:er)?) (janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)/g, "$1&nbsp;$2") + "<");
 
 // dans un titre, un petit mot reste sur la même ligne que le mot qui suit
-const colle = (t) => String(t ?? "").replace(/(?<=^|[ >])(à|au|aux|de|des|du|en|est|et|la|le|les|on|où|par|pour|sont|sur|un|une|votre|vos|je|vous) (?=\S)/gi, "$1&nbsp;");
+const colle = (t) => String(t ?? "").replace(/(?<=^|[ >])(à|au|aux|avec|ça|ces|de|des|du|en|est|et|la|le|les|on|où|par|pour|se|sont|sur|un|une|votre|vos|je|vous) (?=\S)/gi, "$1&nbsp;");
 
 // prénom à saluer : rien quand le nom est celui d'une structure ou commence par une civilité
 export const prenomDe = (nom) => { const n = String(nom ?? "").trim(); return !n || /@|^(m\.?|mme\.?|monsieur|madame|mairie|ville|commune|communauté|service|secrétariat|syndicat|office|association|sarl|sas|société|l['’]|la|le|les) /i.test(n + " ") ? "" : n.split(/\s+/)[0].replace(/[<>&"]/g, "").slice(0, 30); };
