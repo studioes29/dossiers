@@ -1,4 +1,4 @@
--- À APPLIQUER (accord d'Ewen attendu) : la vie d'un abonnement dans l'Espace Fill coche les étapes de sa fiche.
+-- Appliquée le 23 décembre 2026 : la vie d'un abonnement dans l'Espace Fill coche les étapes de sa fiche.
 -- Ces étapes ont déjà leur mail à Ewen : aucune seconde alerte.
 create or replace function public.projet_vie_fill() returns trigger language plpgsql security definer set search_path to 'public' as $f$
 declare p uuid; k text; t text; em text;

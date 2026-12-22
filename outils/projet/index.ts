@@ -1,13 +1,13 @@
 // Suivi de projet (Studio ES et Fill) : la page unique du client (https://dossiers.studioes.fr/projet/#<jeton>), les
 // mails du suivi, les alertes à Ewen et les rendez-vous cal.com. Source : dossiers/outils/projet/ (dépôt studioes29/dossiers).
-//   POST {action, jeton, …}  depuis la page du client : lire, accepter, question, cadrage, relire, paiement
+//   POST {action, jeton, …}  depuis la page du client : lire, accepter, question, cadrage, relire, suivi
 //   POST ?cal                 depuis cal.com : réservation, report, annulation
 //   POST {action:"tournee"}  (jeton pilote) : alertes à Ewen, mails dus, paiements à confirmer, rappels internes
 // Un mail automatique ne part que si Ewen a validé son modèle dans Hors-champ (table projet_modele).
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE } from "./mails.js";
+import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -32,7 +32,7 @@ const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut:
 const vue = (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return {
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|page_)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, jalon: s.jalon ?? null } }; };
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -40,9 +40,11 @@ async function confirmer(p: P, session: string) {
   const st = stripe(), s = await st.checkout.sessions.retrieve(session);
   if (s.payment_status !== "paid") { if (s.status === "expired") { await suivre(p, { session: null }); const f = await faits(p.id); if (!f.has("page_quittee")) { await noter(p, "page_quittee", "client", "Page de paiement quittée sans régler.", {}); await prevoir(p, "rappel_accord"); } } return false; }
   const paye = (s.amount_total ?? 0) / 100;
-  const { data: pris } = await sb.from("projet").update({ suivi: { ...p.suivi, paye, paye_le: new Date().toISOString() } }).eq("id", p.id).is("suivi->paye", null).select("id").maybeSingle();
+  // le suivi mensuel : déjà dans l'abonnement si le paiement est étalé, sinon la carte est gardée pour la mise en ligne
+  const garde = s.subscription ? { suivi_abo: String(typeof s.subscription === "string" ? s.subscription : s.subscription.id) } : s.customer && suiviDe(p) ? { carte: String(typeof s.customer === "string" ? s.customer : s.customer.id) } : {};
+  const { data: pris } = await sb.from("projet").update({ suivi: { ...p.suivi, paye, paye_le: new Date().toISOString(), ...garde } }).eq("id", p.id).is("suivi->paye", null).select("id").maybeSingle();
   if (!pris) return true;
-  p.suivi = { ...p.suivi, paye };
+  p.suivi = { ...p.suivi, paye, ...garde };
   const fois = Number(p.suivi?.accord?.fois ?? 0), abo = s.subscription ? String(typeof s.subscription === "string" ? s.subscription : s.subscription.id) : "";
   let souci = "";
   if (fois > 1 && abo) {
@@ -67,6 +69,31 @@ async function confirmer(p: P, session: string) {
   return true;
 }
 
+// ---- suivi mensuel d'un site ou d'un outil : il commence à la mise en ligne, sur la carte de la commande
+const SUIVI_NOM = "Suivi mensuel : hébergement, sauvegardes, sécurité";
+const suiviActif = async (p: P, abo: string) => {
+  await suivre(p, { suivi_abo: abo, session_suivi: null });
+  // le webhook Stripe s'appuie sur cette ligne pour annoncer chaque échéance suivante
+  const { error } = await sb.from("acompte").insert({ id: p.id, devis: p.devis.num, dossier: "projet", structure: p.structure, nom: p.contact, email: p.email, particulier: p.type_client === "particulier", total_ponctuel: 0, montant: 0, mensuel: 0, suivi: Number(p.devis.mensuel), engagement: null, statut: "paye", paye_le: new Date().toISOString(), stripe_abonnement: abo });
+  if (error) console.error("acompte suivi", error.message);
+  await noter(p, "suivi_actif", "auto", `Suivi activé : ${eur(p.devis.mensuel)} par mois sur sa carte. Facture à faire dans Indy.`); await prevoir(p, "suivi");
+};
+const metaSuivi = (p: P) => ({ type: "acompte", acompte: p.id, projet: p.id, devis: String(p.devis.num ?? ""), dossier: "projet", engagement: "0" });
+async function activerSuivi(p: P) {
+  const st = stripe(), carte = (await st.paymentMethods.list({ customer: p.suivi.carte, type: "card", limit: 1 })).data[0];
+  if (!carte) throw new Error("aucune carte gardée");
+  const produit = await st.products.create({ name: SUIVI_NOM, metadata: { role: "suivi", projet: p.id } }, { idempotencyKey: `suivi-produit-${p.id}` });
+  const abo = await st.subscriptions.create({ customer: p.suivi.carte, default_payment_method: carte.id, off_session: true, payment_behavior: "error_if_incomplete", description: `Studio ES, devis ${p.devis.num} : suivi mensuel`,
+    items: [{ price_data: { currency: "eur", product: produit.id, unit_amount: Math.round(Number(p.devis.mensuel) * 100), recurring: { interval: "month" } } }], metadata: metaSuivi(p) }, { idempotencyKey: `suivi-${p.id}` });
+  await suiviActif(p, abo.id);
+}
+async function confirmerSuivi(p: P, session: string) {
+  if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session_suivi || p.suivi?.suivi_abo) return;
+  const s = await stripe().checkout.sessions.retrieve(session);
+  if (s.status === "expired") return suivre(p, { session_suivi: null });
+  if (s.payment_status === "paid" && s.subscription) await suiviActif(p, String(typeof s.subscription === "string" ? s.subscription : s.subscription.id));
+}
+
 async function page(req: Request, b: any) {
   const jeton = String(b.jeton ?? "");
   if (!/^[A-Za-z0-9]{20,40}$/.test(jeton)) return json({ erreur: "Lien incomplet : utilisez le lien reçu par e-mail." }, 400);
@@ -76,6 +103,7 @@ async function page(req: Request, b: any) {
   const rendre = async () => { const { data: q } = await sb.from("projet").select("*").eq("id", p.id).single(); return json(vue(q, await faits(p.id))); };
 
   if (action === "lire") {
+    if (b.suivi) { try { await confirmerSuivi(p, String(b.suivi)); } catch (e) { console.error("suivi", e); } return rendre(); }
     if (b.session) { try { await confirmer(p, String(b.session)); } catch (e) { console.error("paiement", e); } return rendre(); }
     if (f.has("devis") && !f.has("devis_vu") && !b.moi) { await noter(p, "devis_vu", "client", "Devis ouvert."); f.add("devis_vu"); }
     return json(vue(p, f));
@@ -114,7 +142,9 @@ async function page(req: Request, b: any) {
               { quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(mens * 100), recurring: { interval: "month" }, product_data: { name: `Studio ES, devis ${num} : ${fois} mensualités`, metadata: { role: "echeance" } } } },
               ...(suivi ? [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(suivi * 100), recurring: { interval: "month" as const }, product_data: { name: "Suivi mensuel", metadata: { role: "suivi" } } } }] : [])],
               subscription_data: { description: `Studio ES, devis ${num}`, metadata: { type: "acompte", acompte: idA, projet: p.id, devis: num, dossier: "projet", engagement: String(fois) } } })
-          : await st.checkout.sessions.create({ ...commun, mode: "payment", payment_method_types: ["card"], line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(acompteDe(p) * 100), product_data: { name: p.marque === "fill" ? `Fill, premier règlement, devis ${num}` : `Acompte de 30 %, devis ${num}`, description: objetDe(p) } } }] });
+          : await st.checkout.sessions.create({ ...commun, mode: "payment", payment_method_types: ["card"],
+              // la carte est gardée pour le suivi mensuel, qui commence à la mise en ligne
+              ...(suiviDe(p) ? { customer_creation: "always" as const, payment_intent_data: { setup_future_usage: "off_session" as const }, custom_text: { submit: { message: `Le suivi mensuel (hébergement, sauvegardes, sécurité), ${eur(suivi)} par mois, commence à la mise en ligne, sur cette même carte. Résiliable avec un mois de préavis.` } } } : {}), line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(acompteDe(p) * 100), product_data: { name: p.marque === "fill" ? `Fill, premier règlement, devis ${num}` : `Acompte de 30 %, devis ${num}`, description: objetDe(p) } } }] });
         await suivre(p, { accord, session: s.id });
         if (!f.has("accord")) await noter(p, "accord", "client", `Accord donné par ${nom}, page de paiement ouverte.`, {}, false);
         return json({ url: s.url });
@@ -125,6 +155,16 @@ async function page(req: Request, b: any) {
     await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu. Facture d'acompte à envoyer avec le RIB.` : mode === "bon" ? `Bon de commande déposé : ${eur(p.devis.total)}.` : `Commande signée en ligne par ${nom} : ${eur(p.devis.total)}.`);
     await prevoir(p, mode === "virement" ? "virement" : "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
     return rendre();
+  }
+  if (action === "suivi") {
+    if (!f.has("livraison") || suiviDe(p) !== "lien" || p.suivi?.suivi_abo) return rendre();
+    try {
+      const s = await stripe().checkout.sessions.create({ mode: "subscription", locale: "fr", payment_method_types: ["card"], client_reference_id: `suivi:${p.id}`, customer_email: p.email,
+        line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(Number(p.devis.mensuel) * 100), recurring: { interval: "month" }, product_data: { name: SUIVI_NOM, description: "Résiliable à tout moment, un mois de préavis.", metadata: { role: "suivi" } } } }],
+        metadata: { type: "projet", projet: p.id }, subscription_data: { description: `Studio ES, devis ${p.devis.num} : suivi mensuel`, metadata: metaSuivi(p) },
+        success_url: `${PAGE}?suivi={CHECKOUT_SESSION_ID}#${p.jeton}`, cancel_url: `${PAGE}#${p.jeton}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 });
+      await suivre(p, { session_suivi: s.id }); return json({ url: s.url });
+    } catch (e) { console.error("suivi", e); return json({ erreur: "La page de paiement ne s'ouvre pas pour le moment. Réessayez dans un instant." }, 502); }
   }
   if (action === "cadrage") {
     if (!f.has("accord") && !f.has("acompte")) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
@@ -173,13 +213,21 @@ async function tournee() {
   // 1. paiements dont le client n'est pas revenu sur la page
   const { data: ps } = await sb.from("projet").select("*").eq("statut", "actif").not("suivi->>session", "is", null).is("suivi->paye", null).limit(20);
   for (const p of ps ?? []) try { await confirmer(p, p.suivi.session); } catch (e) { console.error("rattrapage", e); }
+  const { data: ss } = await sb.from("projet").select("*").eq("statut", "actif").not("suivi->>session_suivi", "is", null).limit(20);
+  for (const p of ss ?? []) try { await confirmerSuivi(p, p.suivi.session_suivi); } catch (e) { console.error("rattrapage suivi", e); }
   // 2. ce qu'Ewen ne doit pas laisser passer (une fois par fiche)
   const { data: act } = await sb.from("projet").select("*, projet_evenement(cle, le)").eq("statut", "actif").limit(400);
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), demain = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   for (const p of act ?? []) { const E = p.projet_evenement ?? [], a = (k: string) => E.find((x: any) => x.cle === k), age = (k: string) => (Date.now() - Date.parse(a(k)?.le ?? "")) / 36e5;
     if (a("demande") && !a("devis") && !a("rdv") && !a("echange") && !a("rappel_devis") && age("demande") > 36 && age("demande") < 240) await noter(p, "rappel_devis", "auto", "Réponse promise sous 48 heures : il reste moins de 12 heures.");
     if (a("facture") && !a("regle") && !a("retard") && age("facture") > (p.type_client === "public" ? 31 : 16) * 24) await noter(p, "retard", "auto", "Facture arrivée à échéance sans règlement. On relance ?");
-    if (p.suivi?.date === demain && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès.");
+    if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès.");
+    if (a("livraison") && suiviDe(p) && !p.suivi?.suivi_abo && !a("suivi_actif") && !a("suivi_facture") && !a("suivi_echec")) {
+      const mode = suiviDe(p);
+      if (mode === "facture") await noter(p, "suivi_facture", "auto", `En ligne : le suivi, ${eur(p.devis.mensuel)} par mois, est à facturer sur Chorus Pro.`);
+      else if (mode === "carte" && p.suivi?.carte) try { await activerSuivi(p); } catch (e) { console.error("suivi", e); await suivre(p, { carte: null });
+        await noter(p, "suivi_echec", "auto", "Le premier prélèvement du suivi n'est pas passé : un lien pour l'activer lui est envoyé.", { message: net((e as Error)?.message ?? e, 200) }); await prevoir(p, "suivi_lien"); }
+    }
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
   }
