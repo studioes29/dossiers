@@ -28,14 +28,14 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
      aucune mise en place ; Relais 690 € par semaine ou 2 490 € par mois). */
   var REPLI = {formules:[
     {id:"essentiel", nom:"Essentiel", prix:490, unites:15, court:"présence entretenue", mise_en_place:0, suivi:"Point de 30 minutes chaque trimestre", points:["Site et réseaux entretenus","Demandes courantes en 2 jours ouvrés","Un point de suivi par trimestre"]},
-    {id:"regulier", nom:"Régulier", prix:990, unites:35, court:"présence chaque semaine", mise_en_place:0, suivi:"Point de 30 minutes chaque mois", points:["Site, réseaux et newsletter","Demandes courantes en 2 jours ouvrés","Un point de suivi par mois"]},
-    {id:"soutenu", nom:"Soutenu", prix:1890, unites:75, court:"production soutenue", mise_en_place:0, suivi:"Point toutes les deux semaines", points:["Demandes courantes en 1 jour ouvré","Deux urgences par mois incluses","Un point toutes les deux semaines"]}],
-    relais:{nom:"Relais", prix_semaine:690, unites_semaine:20, semaines_min:2, prix_mois:2490, promesse:"Le poste est vide, la communication continue.", points:["Démarrage en 10 jours ouvrés","Urgences sans majoration","Passation complète au retour"]},
+    {id:"regulier", nom:"Régulier", prix:990, unites:35, court:"présence chaque semaine", mise_en_place:0, suivi:"Point de 30 minutes chaque mois", points:["Site, réseaux et lettre d’information","Demandes courantes en 2 jours ouvrés","Un point de suivi par mois"]},
+    {id:"soutenu", nom:"Soutenu", prix:1890, unites:75, court:"production soutenue", mise_en_place:0, suivi:"Point toutes les deux semaines", points:["Demandes courantes en 1 jour ouvré","Créations en 3 jours ouvrés","Deux urgences par mois incluses"]}],
+    relais:{nom:"Relais", prix_semaine:690, unites_semaine:20, semaines_min:2, prix_mois:2490, promesse:"Le poste est vide, la communication continue.", points:["Opérationnel sous 24 h après l’accord","Urgences sans majoration","Passation complète au retour"]},
     catalogue:[], unite_sup:39};
-  var NOMS = {post:"Publication", actu:"Actualité du site", agenda:"Agenda en ligne", presse:"Communiqué de presse", news:"Newsletter", page:"Page du site", gabarit:"Visuel sur gabarit", affiche:"Affiche", flyer:"Flyer ou programme", bulletin:"Page de bulletin", photo:"Reportage photo", point:"Point de suivi", moder:"Suivi des commentaires"};
+  var NOMS = {post:"Publication", actu:"Actualité du site", agenda:"Agenda en ligne", presse:"Communiqué de presse", news:"Lettre d’information", page:"Page du site", gabarit:"Visuel sur gabarit", affiche:"Affiche", flyer:"Flyer ou programme", bulletin:"Page de bulletin", photo:"Reportage photo", point:"Point de suivi", moder:"Suivi des commentaires"};
 
   function offre(){ var o = window.TANDEM && window.TANDEM.offre; return (o && o.formules && o.formules.length) ? o : REPLI; }
-  function unitesDe(type, O){ var c = (O.catalogue || []).filter(function(x){ return x.id === type; })[0]; if(c) return c.u; return {post:1, actu:1, agenda:1, presse:2, news:3, page:3, gabarit:1, affiche:4, flyer:5, bulletin:2, photo:10, point:1, moder:4}[type] || 1; }
+  function unitesDe(type, O){ var c = (O.catalogue || []).filter(function(x){ return x.id === type; })[0]; if(c) return c.u; return {post:1, actu:1, agenda:1, presse:2, news:3, page:3, gabarit:1, affiche:4, flyer:3, bulletin:2, photo:13, point:1, moder:4}[type] || 1; }
   function nomType(type, O){ var c = (O.catalogue || []).filter(function(x){ return x.id === type; })[0]; return NOMS[type] || (c && c.nom) || "Demande"; }
 
   /* dossier chiffré : data.json est une enveloppe AES-GCM, la clé suit le #k= du lien envoyé (elle ne quitte jamais le navigateur) */
@@ -60,7 +60,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
   function rendre(D){
     var O = offre();
     var coll = D.type !== "entreprise";
-    var CONCRET = { essentiel: "7 publications et 1 newsletter", regulier: "12 publications, 2 newsletters et 1 affiche", soutenu: "20 publications, 2 newsletters, 2 affiches, 1 reportage et 1 actualité" };
+    var CONCRET = { essentiel: "5 publications, 4 actualités, 2 événements à l’agenda, 1 lettre d’information et 1 story", regulier: "10 publications, 6 actualités, 4 événements à l’agenda, 1 lettre d’information, 1 affiche et 2 déclinaisons", soutenu: "12 pages de bulletin, 16 publications, 10 actualités, 2 lettres d’information et 1 affiche" };
     var profil = coll ? "collectivite" : "entreprise";
     document.title = (D.nom || "Votre dossier") + " · Fill";
     var items = (D.mois && D.mois.items) || [];
@@ -91,7 +91,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       /* 3. pour commencer : la première commande et son prix si le dossier la donne, sinon la formule */
       var PC = D.premiereCommande, t3;
       if(PC && PC.prix){ t3 = '<p class="eb-gros">' + prixFr(PC.prix) + '</p><p class="eb-det">' + esc(PC.texte || "sans abonnement") + '</p>'; }
-      else { t3 = '<p>' + esc(R0[1] || (fid === "relais" ? "Fill Relais, " + prixFr(R.prix_semaine) + " par semaine : la communication courante continue pendant l’absence, et la passation est prête à l’arrivée." : "Fill " + F.nom + ", " + prixFr(F.prix) + " par mois : la communication courante " + (coll ? "de la commune" : "de votre structure") + " (site, réseaux, newsletter, affiches), à prix fixe.")) + '</p>'; }
+      else { t3 = '<p>' + esc(R0[1] || (fid === "relais" ? "Fill Relais, " + prixFr(R.prix_semaine) + " par semaine : la communication courante continue pendant l’absence, et la passation est prête à l’arrivée." : "Fill " + F.nom + ", " + prixFr(F.prix) + " par mois : la communication courante " + (coll ? "de la commune" : "de votre structure") + " (site, réseaux, lettre d’information, affiches), à prix fixe.")) + '</p>'; }
       t3 += '<a class="eb-rdv" href="' + esc(rdv) + '" target="_blank" rel="noopener">En parler 15 minutes</a>';
       var T = [["Ce que nous avons vu", t1, "vu"], ["Ce que nous avons préparé", t2, "mois"], ["Pour commencer", t3, "formule"]].filter(function(x){ return x[1]; });
       return '<div class="enbref rv">' + T.map(function(x, n){ return '<div class="eb eb' + (n + 1) + '"><h2><a href="#' + x[2] + '">' + x[0] + '</a></h2>' + x[1] + '</div>'; }).join("") + '</div>';
@@ -152,7 +152,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
         '</div>' +
         '<div class="bilan rv"><div class="ch">' + (F ? '<b>' + esc(F.nom) + '</b><span>' + (total > F.unites ? 'ce mois dépasse un peu la formule : ' : 'ce mois tient dans la formule : ') + total + ' unités sur ' + F.unites + '</span>' : '<b data-compte="' + total + '">' + total + '</b><span>unité' + (total > 1 ? 's' : '') + ' ce mois-ci</span>') + '</div>' +
         (F ? '<div class="jauge" role="img" aria-label="' + total + ' unités sur ' + F.unites + '"><i data-ratio="' + Math.min(1, total / F.unites).toFixed(3) + '"></i></div>' : '') +
-        '<p>' + esc((F && total > F.unites) ? "Ce mois dépasse le quota de " + (total - F.unites) + " unité" + (total - F.unites > 1 ? "s" : "") + " : elles sont proposées à " + (O.unite_sup || 55) + " € l’unité, ou reportées au mois suivant, toujours avec votre accord écrit." : (D.mois && D.mois.note) || "Les unités non utilisées se reportent sur le mois suivant. Rien n’est produit au-delà sans votre accord écrit.") + '</p></div>' +
+        '<p>' + esc((F && total > F.unites) ? "Ce mois dépasse le quota de " + (total - F.unites) + " unité" + (total - F.unites > 1 ? "s" : "") + " : elles sont proposées à " + (O.unite_sup || 39) + " € l’unité, ou reportées au mois suivant, toujours avec votre accord écrit." : (D.mois && D.mois.note) || "Les unités non utilisées se reportent sur le mois suivant. Rien n’est produit au-delà sans votre accord écrit.") + '</p></div>' +
         '</div></section>');
     }
 
@@ -164,7 +164,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
         '<ul>' + (R.points || []).map(function(p){ return '<li>' + coche() + esc(p) + '</li>'; }).join("") + '<li>' + coche() + (R.unites_semaine || 12) + ' unités par semaine</li></ul>' +
         (D.pourquoi ? '<p class="pq">' + esc(D.pourquoi) + '</p>' : '') +
         '<div class="bts" data-suite><a class="bt" href="' + esc(rdv) + '" target="_blank" rel="noopener">Prendre rendez-vous' + ar() + '</a><a class="bt clair" href="' + FILL + '/relais/" target="_blank" rel="noopener">Relais en détail' + ar() + '</a></div></div>';
-      cote = '<div><div class="eng rv" style="--k:1"><div><b>' + nb(R.prix_mois || 2490) + ' €</b><span>par mois, au-delà d’un mois</span></div><div><b>10 jours</b><span>ouvrés pour démarrer</span></div></div>' +
+      cote = '<div><div class="eng rv" style="--k:1"><div><b>' + nb(R.prix_mois || 2490) + ' €</b><span>par mois, au-delà d’un mois</span></div><div><b>24 h</b><span>pour démarrer, après votre accord</span></div></div>' +
         '<p class="note rv" style="--k:2">Si le poste reste ouvert ou n’est finalement pas pourvu, l’abonnement Régulier prend le relais à partir de ' + nb((O.formules[1] || REPLI.formules[1]).prix) + ' € par mois. ' + (coll ? "Facture mensuelle à terme échu, déposée sur Chorus Pro." : "Réglé à l’avance, chaque semaine ou chaque mois, par virement automatique (IBAN sur la facture) ou par carte.") + ' TVA non applicable, art. 293 B du CGI.</p></div>';
     } else {
       carte = '<div class="fo-c rv"><span class="rec">La formule qui vous correspond</span><p class="nom">' + esc(F.nom) + '</p><p class="court">' + esc(F.court || "") + '</p>' +
@@ -173,7 +173,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
         (D.pourquoi ? '<p class="pq">' + esc(D.pourquoi) + '</p>' : '') +
         '<div class="bts" data-suite><a class="bt" href="' + esc(rdv) + '" target="_blank" rel="noopener">Prendre rendez-vous' + ar() + '</a>' + (coll ? '' : '<a class="bt clair" href="' + FILL + '/espace/?formule=' + F.id + '&amp;type=entreprise#ouverture" target="_blank" rel="noopener">Ouvrir mon espace' + ar() + '</a>') + '<a class="lien-s" href="' + FILL + '/simulateur/?profil=' + profil + '" target="_blank" rel="noopener">Ajuster dans le simulateur</a></div></div>';
       cote = '<div><div class="eng rv" style="--k:1"><div><b>1<sup>er</sup> mois</b><span>Sans engagement</span><em>Vous arrêtez à son terme, sans rien devoir de plus</em></div><div><b>Puis 6 mois</b><span>Comptés depuis le premier mois</span><em>Une seule mensualité, rien d’autre à régler</em></div></div>' +
-        '<p class="note rv" style="--k:2">Ensuite, l’abonnement se résilie chaque mois avec un mois de préavis. Unité supplémentaire : ' + (O.unite_sup || 55) + ' €, jamais sans accord écrit. ' + (coll ? "Facture mensuelle à terme échu, déposée sur Chorus Pro." : "L’abonnement se règle chaque mois à l’avance, par virement automatique (virement permanent programmé depuis votre banque, IBAN sur la facture) ou par carte en ligne, avec le lien de paiement personnel indiqué sur chaque facture : l’abonnement démarre le jour du premier règlement, qui fixe sa date anniversaire ; les unités de chaque période sont créditées à cette date, une fois la mensualité réglée.") + ' TVA non applicable, art. 293 B du CGI.</p></div>';
+        '<p class="note rv" style="--k:2">Ensuite, l’abonnement se résilie chaque mois avec un mois de préavis. Unité supplémentaire : ' + (O.unite_sup || 39) + ' €, jamais sans accord écrit. ' + (coll ? "Facture mensuelle à terme échu, déposée sur Chorus Pro." : "L’abonnement se règle chaque mois à l’avance, par virement automatique (virement permanent programmé depuis votre banque, IBAN sur la facture) ou par carte en ligne, avec le lien de paiement personnel indiqué sur chaque facture : l’abonnement démarre le jour du premier règlement, qui fixe sa date anniversaire ; les unités de chaque période sont créditées à cette date, une fois la mensualité réglée.") + ' TVA non applicable, art. 293 B du CGI.</p></div>';
     }
     h.push('<section class="fe blanc" id="formule"><div class="w"><h2 class="rv">' + (fid === "relais" ? 'Le poste attend,<span class="it">la <u>communication</u> continue.</span>' : 'Un prix fixe,<span class="it">chaque <u>mois</u>.</span>') + '</h2>' +
       '<p class="lead rv">' + (fid === "relais" ? "Le temps de recruter, puis de former la personne recrutée : publications, site, affiches et presse continuent, et la passation est préparée." : "Une seule adresse pour vos demandes, une épreuve à valider avant chaque publication, les fichiers sources qui restent à vous.") + ' Demandes, épreuves et unités se suivent dans l’<a href="' + FILL + '/espace/" target="_blank" rel="noopener">Espace Fill</a>.</p>' +
@@ -204,7 +204,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
 
     /* questions */
     var faq = (D.faq || []).concat([
-      {q:"Comment se passe le démarrage ?", r:"Un premier échange de 30 minutes, puis le démarrage : récupération des accès, gabarits à vos couleurs et calendrier du trimestre. Les premières publications partent dans les deux semaines."},
+      {q:"Comment se passe le démarrage ?", r:fid === "relais" ? "La veille : votre accord et le nom de la personne qui valide. Le premier jour : une heure en visio pour les accès et les dossiers en cours. Le deuxième jour : les premières publications." : "Un premier échange de 30 minutes, puis les accès, les gabarits à vos couleurs et le calendrier du trimestre. Les demandes courantes sont livrées en " + (F.delai || "2 jours ouvrés") + "."},
       {q:"Que se passe-t-il si un mois est plus chargé ?", r:"Les unités non utilisées se reportent sur le mois suivant. Au-delà du quota, rien n’est produit sans votre accord écrit."},
       {q:"Qui traite les demandes ?", r:"Ewen Soupault, qui pratique la communication territoriale depuis 2020. Vous avez un seul interlocuteur, du premier échange à la publication."}
     ]);
