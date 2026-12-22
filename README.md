@@ -89,7 +89,7 @@ Page publique sans clé ni expiration : `commander/data.json` (sites Essentiel e
 - Sites (dossier privé, professionnels et associations) : prix réglé une fois, avec `"etaler": [6, 12, 24]` (Essentiel : `[6, 12]`) sur l'option du site, et une option de suivi `{"l": "Suivi du site", "p": 9, "mois": true, "suivi": true, "obligatoire": true, "si": [<étape du site>, [<options site>]]}` sans durée minimale (hébergement, nom de domaine, sécurité, sauvegardes ; les modifications régulières passent par Fill). Le récapitulatif propose « En une fois » (acompte de 30 %) ou 6, 12, 24 fois sans frais : mensualité = prix ÷ n, arrondie au centime inférieur, plus le suivi. La première mensualité est payée par carte à la commande (avec l'acompte des autres prestations ponctuelles s'il y en a), les suivantes sont prélevées chaque mois, puis le suivi continue seul. Une facture Indy par échéance. Pas de virement ni de particulier pour le paiement en plusieurs fois. Prix : grille (490 / 990 / dès 1 990 €).
 - `remise` (facultatif) : `{"taux": 10, "libelle": "Remise accordée"}` ou `{"montant": 150, "libelle": "Remise accordée"}`. Elle porte sur les prestations réglées une fois : la page affiche l'ancien total barré et le nouveau, le devis PDF porte une ligne de remise, le total et l'acompte (30 % du total remisé) sont recalculés. Pour un dossier renégocié, ajouter ce champ plutôt que refaire un devis à part.
 
-Délais photo : la sélection est livrée « sous 5 jours » (FAQ générée et lignes de devis), ou « le jour même » quand l'option le prévoit.
+Délais photo : la sélection est livrée « sous 3 jours » (FAQ générée et lignes de devis), ou « le jour même » quand l'option le prévoit.
 
 ## Configurateur, devis et acompte
 
@@ -102,3 +102,7 @@ Délais photo : la sélection est livrée « sous 5 jours » (FAQ générée et 
 - Particulier : le devis ne contient ni la déclaration d'activité professionnelle ni « acompte acquis » ; il indique le droit de rétractation de 14 jours (studioes.fr/conditions, formulaire type en annexe des CGV). La case « Je demande que la prestation commence avant la fin du délai de rétractation… » est obligatoire avant paiement et figure sur le devis PDF.
 - Une consigne (service « formulaire », fiche Hors-champ) part à chaque devis différent (clé : code des choix et état), et à chaque acceptation.
 - Sous chaque formulaire, une ligne d'information RGPD ; le pied des deux trames porte un lien « Mentions légales ».
+
+## Page projet (`projet/`, 22 décembre 2026)
+
+Un seul lien par client, du devis au dernier fichier : lecture du devis, accord et acompte sur la même page, cadrage en cinq questions, calendrier, relecture des versions, fichiers. Les données sont dans la base (table `projet`), jamais dans le dépôt. Notice : `outils/projet/LISEZMOI.md`.

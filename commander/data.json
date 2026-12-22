@@ -68,13 +68,13 @@
           {
             "cle": "concert",
             "l": "Le reportage d'un concert ou d'un spectacle",
-            "d": "1 h 30 à 2 h sur place, sur le vif. Sélection retouchée livrée sous 5 jours.",
+            "d": "1 h 30 à 2 h sur place, sur le vif. Sélection retouchée livrée sous 3 jours.",
             "p": 250,
             "titreDevis": "Reportage photo, concert ou spectacle",
             "lignes": [
               "1 h 30 à 2 h sur place, à la date convenue",
               "Sur le vif, sans pose ni mise en scène",
-              "Sélection retouchée livrée en haute définition et au format web, sous 5 jours"
+              "Sélection retouchée livrée en haute définition et au format web, sous 3 jours"
             ]
           },
           {
@@ -86,7 +86,7 @@
             "lignes": [
               "Environ 4 heures sur place, à la date convenue",
               "Sur le vif, sans pose ni mise en scène",
-              "Sélection retouchée livrée en haute définition et au format web, sous 5 jours"
+              "Sélection retouchée livrée en haute définition et au format web, sous 3 jours"
             ]
           },
           {

@@ -1,0 +1,5 @@
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url(../assets/f/br.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-display:swap;src:url(../assets/f/it.woff2) format("woff2")}
+@font-face{font-family:Urbanist;font-style:italic;font-weight:100 900;font-display:swap;src:url(../assets/f/ur-i.woff2) format("woff2")}
+:root{--pj-doux:url(../assets/saison/t_doux.webp);--pj-nuit:url(../assets/saison/t_sombre.webp)}
+html{background:#141414;-webkit-text-size-adjust:100%}html.fill{background:#EDE8DF}body{margin:0}

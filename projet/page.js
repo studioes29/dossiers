@@ -1,0 +1,20 @@
+/* La page projet en ligne : lit le lien (#jeton), interroge la fonction « projet », affiche. */
+(function(){
+  "use strict";
+  var FN = "https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/projet", app = document.getElementById("app"), q = new URLSearchParams(location.search), jeton = (location.hash || "").slice(1).split("&")[0], moi = false;
+  try{ if(q.has("moi")) localStorage.setItem("pj-moi", "1"); moi = localStorage.getItem("pj-moi") === "1"; }catch(e){}
+  function appel(corps){ return fetch(FN, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.assign({jeton:jeton, moi:moi}, corps))}).then(function(r){ return r.json(); }); }
+  function api(corps){ return appel(corps).then(function(r){ if(!r.erreur && r.proc) r.jeton = jeton; return r; }); }
+  function mot(t, s){ app.className = "pj"; app.textContent = ""; var x = document.createElement("section"), h = document.createElement("h1"), e = document.createElement("em"); x.className = "pj-s pj-1"; h.textContent = t; e.textContent = s; h.appendChild(e); x.appendChild(h); app.appendChild(x); }
+  function ouvrir(n){
+    var ses = q.get("paye") || "";
+    appel({action:"lire", session:ses || undefined}).then(function(d){
+      if(d.erreur) return mot("Lien à vérifier", d.erreur);
+      if(ses && !d.suivi.paye && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
+      if(ses) history.replaceState(null, "", location.pathname + location.hash);
+      d.jeton = jeton; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
+      PageProjet.rendre(app, d, api);
+    }, function(){ mot("Un instant", "La page ne répond pas. Rechargez-la, ou écrivez à contact@studioes.fr."); });
+  }
+  if(!jeton) mot("Lien incomplet", "Utilisez le lien reçu par e-mail."); else ouvrir(0);
+})();
