@@ -9,6 +9,6 @@ do $x$ declare s text; begin
     'E''Suivi\n• Coordination, calendrier, bon à tirer\nCréation\n• Univers graphique de la saison et couverture\nMise en page\n• Jusqu\''à 28 pages, textes, photos et crédits\n• Deux allers-retours de corrections\nLivraison\n• Fichier aux normes de votre imprimeur\n• Impression non comprise''');
   s := replace(s, '''Pour la saison : affiche, programme de poche, annonce, habillage de vos comptes, bannières du site et de la billetterie. Pour chaque événement : affiche, publication, story, vignette pour le site, visuel pour écran.''',
     'E''Pour la saison\n• Affiche, programme de poche, annonce\n• Habillage des comptes, bannières du site et de la billetterie\nPour chaque événement\n• Affiche, publication, story\n• Vignette pour le site, visuel pour écran''');
-  if s not like '%Cadrage%' or s not like '%Univers graphique%' or s not like '%programme de poche, annonce\n%' then raise exception 'texte non trouvé'; end if;
+  if s not like '%Cadrage%' or s not like '%Univers graphique%' or position('Habillage des comptes' in s) = 0 then raise exception 'texte non trouvé'; end if;
   execute 'create or replace function public.projet_detail(l text) returns text language sql immutable set search_path to ''public'' as $f$' || s || '$f$';
 end $x$;
