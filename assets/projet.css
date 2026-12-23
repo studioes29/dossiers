@@ -90,3 +90,4 @@
 .pj .pj-mr{display:grid;grid-template-columns:minmax(0,1fr) 18px;gap:14px;align-items:center;width:100%;margin-top:20px;padding:14px 16px;border-radius:16px;background:var(--nr);color:var(--cl);text-align:left}.pj-mr b{display:block;font:700 17px/1.2 var(--b);letter-spacing:-.025em}.pj-mr small{display:block;margin-top:3px;font-size:14.5px;line-height:1.35;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.pj-fil .neuf{animation:none}}
 .pj .pj-co textarea:focus-visible{outline:none}.pj-fil .moi{justify-self:start}
+.pj .pj-cv .pj-m{text-wrap:balance}

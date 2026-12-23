@@ -15,3 +15,11 @@ Un mail automatique ne part vers un client qu'une fois son modèle validé dans 
 - Calendrier d'une saison : envoyé seul 24 heures après le cadrage, en jour ouvré, sauf si Ewen le change ou le retient (`projet_calendrier_auto`).
 - Trois photos le soir même : alerte à 21 heures, rappel le lendemain à 9 heures, dépôt depuis Hors-champ (`hc_piece`, genre « soir »).
 - Créations des clients : tables `creation` et `hc_piece`, fonction serveur « creation » (dépôt fill), dépôt chiffré par `outils/creation.py`. Le client ne voit rien avant la validation d'Ewen.
+
+## La conversation d'un projet (23 décembre 2026)
+
+Un seul fil par projet, lu par `projet_fil(uuid)` : sur la page du client (« On en parle »), dans sa fiche et dans l'écran « La conversation » de Hors-champ.
+- Le client écrit depuis sa page (action `question`, fichiers compris) ou répond à n'importe quel mail du suivi.
+- Ewen répond depuis Hors-champ (réponse préparée, appui long) ou en répondant à l'alerte reçue sur contact@ : son texte part au client.
+- `courrier.ts` relève contact@ toutes les cinq minutes (tâche `projet-courrier`), en lecture seule : seuls sont ouverts les mails qui répondent au suivi (identifiant `pj.` signé) et ceux qui viennent de l'adresse d'un client en cours. Chaque mail est traité une fois (`courrier_lu`).
+- Un message attend une réponse jusqu'à un message d'Ewen, « Rien à répondre », ou la reprise d'une création qui attendait cette précision.
