@@ -63,7 +63,7 @@
     function champ(nom, lab, aide, val, o){ o = o || {}; var i = h(o.long ? "textarea" : "input", {name:nom, id:"pj-" + nom, type:o.long ? null : o.type || "text", rows:o.long ? 3 : null, autocomplete:o.auto || "off", inputmode:o.mode || null, placeholder:aide || null}); if(val) i.value = val; return h("label", {c:"pj-c", for:"pj-" + nom}, h("b", null, lab), i); }
     function choix(nom, L, on, change){ var g = h("div", {c:"pj-o", role:"radiogroup"}); L.forEach(function(x, n){ var i = h("input", {type:"radio", name:nom, value:x[0], checked:x[0] === on || null}); i.checked = x[0] === on; i.addEventListener("change", function(){ if(change) change(x[0]); }); g.appendChild(h("label", null, i, h("span", null, h("b", null, x[1]), x[2] ? h("small", null, x[2]) : null))); }); return g; }
 
-    if(!ferme) vueDevis(); else if(D.signe) vueSigne(); else vueProjet();
+    if(E.inscription) vueAbonne(); else if(!ferme) vueDevis(); else if(D.signe) vueSigne(); else vueProjet();
     if(!(ferme && D.signe)) question(); pied();
 
     /* le détail d'une ligne : des intitulés suivis de lignes « • », ou une phrase */
@@ -78,7 +78,7 @@
 
       var y = feuille("pj-n"); titre(y, "Votre accord", pub ? "signature ou bon de commande" : "une page, rien à imprimer");
       var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div");
-      if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en trois étapes, vos coordonnées y sont déjà. Vous réglez ensuite le premier mois, par carte ou par virement, et vos unités arrivent.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
+      if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en trois étapes, vos coordonnées y sont déjà. Vous réglez ensuite le premier mois, par carte ou par virement, et vos unités arrivent.")); y.appendChild(h("p", {c:"pj-m"}, "Le premier mois est sans engagement. Si vous continuez, six mois au total, puis un mois de préavis.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
       else {
         if(pub) f.appendChild(choix("mode", [["signature","Signer en ligne","Votre nom vaut signature"],["bon","Déposer un bon de commande","PDF ou image"]], mode, function(v){ mode = v; dessiner(); }));
         f.appendChild(champ("nom", "Votre nom", "Prénom et nom", D.contact !== D.structure ? D.contact : "", {auto:"name"}));
@@ -121,6 +121,16 @@
       }
       var z = feuille("pj-2e"); titre(z, "Ensuite", "ce qui se passe après votre accord");
       z.appendChild(h("ol", {c:"pj-j"}, J.slice(1).map(function(j, n){ return h("li", null, h("b", null, String(n + 1)), h("span", null, j.t)); })));
+    }
+
+    /* abonné : le travail se passe dans son espace, cette page y mène et garde ses pièces */
+    function vueAbonne(){
+      var ES = "https://fill.studioes.fr/espace/", x = feuille("pj-1"), FA = (D.factures || []).filter(function(q){ return q.quoi !== "avoir"; }), due = FA.filter(function(q){ return !q.payee_le && !pub; })[0]; haut(x, D.structure || ""); titre(x, "Votre espace", "est ouvert", "h1");
+      x.appendChild(h("p", {c:"pj-p"}, E.accord ? "Votre abonnement est actif. Vos demandes, vos relectures et vos unités sont dans votre espace." : pub ? "Vos unités arrivent dès que votre bon de commande est vérifié." : due ? "La facture de votre premier mois est partie par mail. Vos unités arrivent dès que le virement est reçu." : "Il reste le premier mois à régler, par carte ou par virement, depuis votre espace. Vos unités arrivent dès le règlement."));
+      x.appendChild(h("a", {c:"pj-b", href:ES}, h("span", null, "Ouvrir mon espace"), fl()));
+      if(!E.premiere){ var y = feuille("pj-n"); titre(y, "Trois gestes", "pour démarrer"); y.appendChild(h("ol", {c:"pj-su"}, [["Donnez vos accès", "Site, réseaux, lettre. Jamais de mot de passe."], ["Ajoutez votre logo", "Et quelques photos : on y pioche pour vos publications."], ["Écrivez une demande", "Trois lignes suffisent. Son coût en unités s'affiche avant l'envoi."]].map(function(q, n){ return h("li", null, h("i", null, String(n + 1)), h("div", null, h("b", null, q[0]), h("span", null, q[1]))); }))); }
+      var g = feuille(); titre(g, "Vos pièces", "gardées au même endroit"); var ul = h("ul", {c:"pj-l"}); ul.appendChild(h("li", null, api ? h("button", {c:"pj-ln", type:"button", onclick:telecharger}, "Proposition n° " + (dv.num || "")) : h("span", null, "Proposition n° " + (dv.num || "")), h("b", null, eur(dv.total || dv.mensuel), !dv.total ? h("small", null, " par mois") : null)));
+      FA.forEach(function(q){ ul.appendChild(h("li", null, h("button", {c:"pj-ln", type:"button", onclick:function(ev){ donner(ev, {action:"facture", id:q.id}); }}, "Facture " + q.num), h("b", null, eur(q.montant), h("small", null, q.payee_le ? " réglée" : q.echeance ? " avant le " + jour(q.echeance) : " à régler")))); }); if(dv.num || FA.length) g.appendChild(ul); else g.remove();
     }
 
     /* juste après la signature : ce qui est fait, ce qui vient */
