@@ -73,3 +73,5 @@
 @media print{.pj-br{display:none}}
 .rx-p .rx-a{justify-self:center;padding:12px 18px!important;border-radius:14px;background:#FF8A6B;color:#141414!important;font-weight:650}
 .pj-n .pj-ok1{background:var(--cl);color:var(--nr)}.pj-l a{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+/* une brochure : les deux pages d'une même ouverture se touchent */
+.pj-ga button.pg{margin-right:-10px}.pj-ga button.pg,.pj-ga button.pg img{border-radius:12px 0 0 12px}.pj-ga button.pd,.pj-ga button.pd img{border-radius:0 12px 12px 0}
