@@ -6,7 +6,7 @@
    g.ouvrir(i, point, corriger) ; g.liste(filtre) -> élément tenu à jour ; g.points() ; g.texte() ; g.peindre() */
 (function(W){
   "use strict";
-  var VOUS = {corriger:"Corriger sur l’image", aide:"Touchez l’endroit à changer.", encore:"Touchez un autre endroit pour en ajouter.", ecrire:"Ce qui doit changer ici", garder:"Garder", retirer:"Retirer", annuler:"Annuler", finir:"Terminer", un:"correction", des:"corrections", ferme:"Fermer", deplacer:"Pour déplacer un repère, faites-le glisser."};
+  var VOUS = {corriger:"Corriger sur l’image", aide:"Touchez l’endroit à changer.", encore:"Touchez un autre endroit pour en ajouter.", ecrire:"Ce qui doit changer ici", garder:"Valider la correction", retirer:"Retirer", annuler:"Annuler", finir:"Terminer", retiree:"Correction retirée", revenir:"Annuler", un:"correction", des:"corrections", ferme:"Fermer", deplacer:"Pour déplacer un repère, faites-le glisser."};
   function el(t, c, a){ var x = document.createElement(t); if(c) x.className = c; for(var k in a || {}) x.setAttribute(k, a[k]); for(var i = 3; i < arguments.length; i++) if(arguments[i] != null) x.append(arguments[i]); return x; }
   function trait(d){ var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.appendChild(p); return s; }
   var CROIX = "M6 6l12 12M18 6L6 18", SUITE = "M9 5l7 7-7 7", AVANT = "M15 5l-7 7 7 7";
@@ -14,7 +14,7 @@
   function adresse(s){ return typeof s === "function" ? Promise.resolve().then(s) : s ? Promise.resolve(s) : Promise.reject(); }
   function borne(v){ return Math.max(0, Math.min(100, Math.round(v * 10) / 10)); }
   W.Reperes = function(o){
-    var I = o.images || [], P = o.points || [], M = Object.assign({}, VOUS, o.mots), lect = !!o.lecture, D = null, V = [], cur = -1, sel = null, neuf = false, corr = false, S, E, B, T1, T2, prec, suiv, listes = [];
+    var I = o.images || [], P = o.points || [], M = Object.assign({}, VOUS, o.mots), lect = !!o.lecture, D = null, V = [], cur = -1, sel = null, neuf = false, corr = false, S, E, B, T1, T2, prec, suiv, listes = [], ote = null;
     function nomDe(k){ return I[k] ? I[k].nom || (I.length > 1 ? "Image " + (k + 1) : "") : ""; }
     function ranger(){ P.forEach(function(q, n){ if(q.o == null) q.o = n; if(q.i == null || !I[q.i]) q.i = I.map(function(a){ return a.nom; }).indexOf(q.apercu); }); P.sort(function(a, b){ return a.i - b.i || a.o - b.o; }); }
     function dire(){ if(o.change) o.change(P); }
@@ -27,8 +27,10 @@
       if(a){ var f = function(s){ return adresse(s).then(function(u){ c.style.backgroundImage = 'url("' + u + '")'; c.style.backgroundPosition = q.x + "% " + q.y + "%"; }); }; f(a.mini || a.src).catch(function(){ if(a.mini) f(a.src).catch(function(){}); }); }
       var b = el("button", "rx-o", {type:"button", "aria-label":(lect ? "Voir" : "Modifier") + " la remarque " + (n + 1) + " : " + q.t}, c, el("span", "rx-tx", null, nomDe(q.i) ? el("small", "", null, nomDe(q.i)) : null, el("span", "", null, q.t || "…"))), li = el("li", q === sel ? "vif" : "", null, b);
       b.addEventListener("click", function(){ g.ouvrir(Math.max(0, q.i), a ? q : null, true); });
-      if(!lect){ var x = el("button", "rx-x", {type:"button", "aria-label":M.retirer + " la remarque " + (n + 1)}, trait(CROIX)); x.addEventListener("click", function(){ oter(q); }); li.appendChild(x); } l.appendChild(li); }); l.hidden = !l.childNodes.length; }
-    function oter(q){ var n = P.indexOf(q); if(n >= 0) P.splice(n, 1); if(sel === q) fermerE(true); dire(); peindre(); }
+      if(!lect){ var x = el("button", "rx-x", {type:"button", "aria-label":M.retirer + " la remarque " + (n + 1)}, trait(CROIX)); x.addEventListener("click", function(){ oter(q); }); li.appendChild(x); } l.appendChild(li); });
+      if(ote && !lect && (!l._f || l._f(ote))){ var an = el("button", "", {type:"button"}, M.revenir); an.addEventListener("click", function(){ var q = ote; ote = null; P.push(q); dire(); peindre(); }); l.appendChild(el("li", "rx-u", null, el("span", "", null, M.retiree), an)); } l.hidden = !l.childNodes.length; }
+    /* une remarque retirée par erreur revient d'une touche, pendant quelques secondes */
+    function oter(q){ var n = P.indexOf(q); if(n >= 0) P.splice(n, 1); q.t = (q.t || "").trim(); if(q.t){ ote = q; setTimeout(function(){ if(ote === q){ ote = null; if(!sel) peindre(); else peindreListe(); } }, 8000); } if(sel === q) fermerE(true); dire(); peindre(); }
 
     /* les repères posés sur les images */
     function pins(){ V.forEach(function(v, k){ [].slice.call(v.c.querySelectorAll(".rx-r")).forEach(function(e){ e.remove(); }); P.forEach(function(q, n){ if(q.i !== k) return;
@@ -38,7 +40,7 @@
         b.addEventListener("pointermove", function(e){ if(!d) return; if(!tire && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return; tire = true; b.classList.add("tire"); var r = v.im.getBoundingClientRect(); q.x = borne((e.clientX - r.left) / r.width * 100); q.y = borne((e.clientY - r.top) / r.height * 100); place(b, q); });
         var lache = function(){ if(!d) return; d = null; b.classList.remove("tire"); if(tire){ b._tire = Date.now(); dire(); setTimeout(function(){ if(sel) titreE(); peindreListe(); }, 0); } }; b.addEventListener("pointerup", lache); b.addEventListener("pointercancel", lache);
         b.addEventListener("keydown", function(e){ var m = {ArrowLeft:[-2, 0], ArrowRight:[2, 0], ArrowUp:[0, -2], ArrowDown:[0, 2]}[e.key]; if(!m) return; e.preventDefault(); e.stopPropagation(); q.x = borne(q.x + m[0]); q.y = borne(q.y + m[1]); place(b, q); dire(); peindreListe(); }); }
-      b.addEventListener("click", function(e){ e.stopPropagation(); if(b._tire && Date.now() - b._tire < 500) return; if(lect){ montrerQ(q); return; } if(sel && sel !== q) fermerE(); editer(q); }); }); }); }
+      b.addEventListener("click", function(e){ e.stopPropagation(); if(b._tire && Date.now() - b._tire < 500) return; if(lect){ if(!o.compare) montrerQ(q); return; } if(sel && sel !== q) fermerE(); editer(q); }); }); }); }
     function place(b, q){ b.style.left = q.x + "%"; b.style.top = q.y + "%"; }
     function pinDe(q){ return D && [].filter.call(D.querySelectorAll(".rx-r"), function(b){ return b._q === q; })[0]; }
     function peindreListe(){ listes.forEach(remplir); }
@@ -57,10 +59,11 @@
       if(P.length >= 40) return; var q = {i:k, x:borne(x), y:borne(y), t:"", apercu:I[k].nom, o:Date.now()}; P.push(q); ranger(); editer(q, true); }
 
     /* le bas : ce qu'il y a déjà, et la suite */
-    function pied(){ B.textContent = ""; var n = P.filter(function(q){ return q.t && q !== sel; }).length;
-      if(lect || n){ var l = el("ol", "rx-l"); l._vu = true; listes = listes.filter(function(z){ return !z._bas; }); l._bas = true; listes.push(l); remplir(l); if(n) B.append(el("h3", "", null, pluriel(n)), l); }
+    function pied(){ B.textContent = "";
+      if(o.compare){ B.append(el("p", "rx-q", null, o.compare), el("div", "rx-s2", {role:"group", "aria-label":"Avant ou après"})); ["Avant", "Après"].forEach(function(t, k){ var b = el("button", "rx-b", {type:"button", "aria-pressed":String(k === cur)}, t); b.addEventListener("click", function(){ aller(k); }); B.lastChild.appendChild(b); }); return; } var n = P.filter(function(q){ return q.t && q !== sel; }).length;
+      if(lect || n || ote){ var l = el("ol", "rx-l"); l._vu = true; listes = listes.filter(function(z){ return !z._bas; }); l._bas = true; listes.push(l); remplir(l); if(n) B.append(el("h3", "", null, pluriel(n))); if(n || ote) B.append(l); }
       if(lect){ return; } if(!corr && !n){ var c = el("button", "rx-b", {type:"button"}, M.corriger); c.addEventListener("click", function(){ corr = true; D.classList.add("corr"); pied(); }); B.appendChild(c); return; }
-      corr = true; D.classList.add("corr"); B.appendChild(el("p", "rx-a", null, n ? M.encore : M.aide)); if(n){ var f = el("button", "rx-b", {type:"button"}, M.finir); f.addEventListener("click", fermer); B.appendChild(f); } }
+      corr = true; D.classList.add("corr"); B.appendChild(el("p", "rx-a", null, n ? M.encore : M.aide)); if(n){ var f = el("button", "rx-b", {type:"button"}, M.finir); f.addEventListener("click", fermer); if(o.suite){ f.className = "rx-b cl"; f.textContent = o.suite.retour; var su = el("button", "rx-b", {type:"button"}, o.suite.texte); su.addEventListener("click", function(){ fermer(); o.suite.faire(); }); B.appendChild(el("div", "rx-d", null, f, su)); } else B.appendChild(f); } }
 
     /* une image : pincer pour agrandir, glisser pour se déplacer */
     function image(k){ var im = el("img", "att", {alt:nomDe(k) || "Image " + (k + 1), draggable:"false"}), c = el("div", "rx-c", null, im), b = el("div", "rx-i", {tabindex:"0", role:"group", "aria-label":nomDe(k)}, c), z = 1, x = 0, y = 0, T = {}, deb = null, bouge = 0, dern = 0, libre = false, plein = false, rate = 0;
@@ -83,14 +86,14 @@
       return {b:b, c:c, im:im, raz:raz, caler:caler, charger:charger, viser:function(px, py){ if(large()){ raz(); return; } libre = true; z = Math.max(1, Math.min(2.2, 1.5)); x = (50 - px) / 100 * c.offsetWidth * z; y = (50 - py) / 100 * c.offsetHeight * z - b.clientHeight / 2 + Math.min(130, b.clientHeight / 2); mettre(); }}; }
     function large(){ return D && D.clientWidth >= 900; }
     function aller(k, doux){ if(!V[k]) return; S.classList.remove("fige"); S.scrollTo({left:V[k].b.offsetLeft - S.offsetLeft, behavior:doux ? "smooth" : "instant"}); suivre(k); }
-    function suivre(f){ var k = f != null ? f : Math.round(S.scrollLeft / Math.max(1, S.clientWidth)); if(k === cur || !V[k]) return; if(V[cur]) V[cur].raz(); cur = k; T1.textContent = nomDe(k); T2.textContent = I.length > 1 ? (k + 1) + " sur " + I.length : ""; prec.disabled = k === 0; suiv.disabled = k === I.length - 1; [k, k + 1, k - 1].forEach(function(n){ if(V[n]) V[n].charger(); }); }
+    function suivre(f){ var k = f != null ? f : Math.round(S.scrollLeft / Math.max(1, S.clientWidth)); if(k === cur || !V[k]) return; if(V[cur]) V[cur].raz(); cur = k; T1.textContent = nomDe(k); T2.textContent = I.length > 1 ? (k + 1) + " sur " + I.length : ""; prec.disabled = k === 0; suiv.disabled = k === I.length - 1; if(o.compare) [].forEach.call(B.querySelectorAll(".rx-s2 button"), function(b, n){ b.setAttribute("aria-pressed", String(n === k)); }); [k, k + 1, k - 1].forEach(function(n){ if(V[n]) V[n].charger(); }); }
     function fermer(){ if(!D) return; fermerE(); var d = D; D = null; V = []; cur = -1; listes = listes.filter(function(l){ return !l._bas; }); if(obs) obs.disconnect(); try{ d.close(); }catch(e){} d.remove(); peindre(); if(o.fin) o.fin(P); if(retour && retour.isConnected) try{ retour.focus({preventScroll:true}); }catch(e){} }
     var obs = null, retour = null;
     var g = {
       ouvrir:function(k, q, c){ if(D){ if(sel && sel !== q) fermerE(); aller(k); if(q && !lect) editer(q); else if(q) montrerQ(q); return; }
         var hote = typeof o.racine === "function" ? o.racine() : o.racine; retour = (hote && hote.getRootNode().activeElement) || document.activeElement; corr = !lect && !!(c || P.length); T1 = el("b"); T2 = el("small"); E = el("div", "rx-e"); E.hidden = true; S = el("div", "rx-s"); B = el("div", "rx-p"); var x = el("button", "rx-f", {type:"button", "aria-label":M.ferme}, trait(CROIX)); x.addEventListener("click", fermer);
         prec = el("button", "rx-n", {type:"button", "aria-label":"Image précédente"}, trait(AVANT)); suiv = el("button", "rx-n", {type:"button", "aria-label":"Image suivante"}, trait(SUITE)); prec.addEventListener("click", function(){ if(sel) fermerE(); aller(cur - 1, true); }); suiv.addEventListener("click", function(){ if(sel) fermerE(); aller(cur + 1, true); });
-        D = el("dialog", "rx" + (corr ? " corr" : "") + (lect ? " lect" : "") + (I.length > 1 ? "" : " seul"), {"aria-label":o.titre || M.corriger}, el("div", "rx-h", null, el("span", "rx-t", null, T1, T2), el("span", "rx-g", null, prec, suiv, x)), E, S, B);
+        D = el("dialog", "rx" + (corr ? " corr" : "") + (lect ? " lect" : "") + (o.compare ? " comp" : "") + (I.length > 1 ? "" : " seul"), {"aria-label":o.titre || M.corriger}, el("div", "rx-h", null, el("span", "rx-t", null, T1, T2), el("span", "rx-g", null, prec, suiv, x)), E, S, B);
         V = I.map(function(a, n){ var v = image(n); S.appendChild(v.b); return v; }); S.addEventListener("scroll", function(){ if(!sel) suivre(); }, {passive:true});
         D.addEventListener("cancel", function(e){ e.preventDefault(); e.stopPropagation(); if(sel) fermerE(); else fermer(); }); D.addEventListener("close", function(e){ e.stopPropagation(); fermer(); });
         D.addEventListener("keydown", function(e){ e.stopPropagation(); if(e.target.tagName === "TEXTAREA") return; if(e.key === "ArrowRight") aller(Math.min(I.length - 1, cur + 1), true); if(e.key === "ArrowLeft") aller(Math.max(0, cur - 1), true); });
@@ -102,4 +105,13 @@
       texte:function(f){ return g.points().filter(function(q){ return !f || f(q); }).map(function(q, n){ return (n + 1) + ". " + [q.apercu, q.i >= 0 ? ou(q.x, q.y) : ""].filter(Boolean).join(", ") + " : " + q.t; }).join("\n"); },
       vider:function(){ P.length = 0; dire(); peindre(); }, peindre:peindre, fermer:fermer
     }; return g; };
+  /* avant, après : chaque remarque, l'endroit sur l'ancienne version et sur la nouvelle ; une touche les ouvre en grand */
+  W.Reperes.comparer = function(o){
+    var nomme = function(L, n){ return (L || []).filter(function(a){ return a.nom === n; })[0]; }, l = el("ol", "rx-l rx-av");
+    (o.points || []).forEach(function(q){ var a = nomme(o.avant, q.apercu), b = nomme(o.apres, q.apercu); if(!a || !b) return;
+      var vue = function(x, t){ var c = el("span", "rx-v"), f = function(s){ return adresse(s).then(function(u){ c.style.backgroundImage = 'url("' + u + '")'; c.style.backgroundPosition = q.x + "% " + q.y + "%"; }); }; f(x.mini || x.src).catch(function(){ if(x.mini) f(x.src).catch(function(){}); }); return el("span", "rx-w", {"aria-hidden":"true"}, c, el("small", "", null, t)); };
+      var bt = el("button", "rx-o", {type:"button", "aria-label":"Comparer avant et après : " + q.t}, vue(a, "Avant"), vue(b, "Après"), el("span", "rx-tx", null, el("small", "", null, q.apercu), el("span", "", null, q.t)));
+      bt.addEventListener("click", function(){ var I = [Object.assign({}, a, {nom:a.nom + ", avant"}), Object.assign({}, b, {nom:b.nom + ", après"})]; W.Reperes({images:I, lecture:true, racine:o.racine, titre:"Avant et après", compare:q.t, points:I.map(function(z, i){ return {i:i, x:q.x, y:q.y, t:q.t, apercu:z.nom}; })}).ouvrir(1, null); });
+      l.appendChild(el("li", "", null, bt)); });
+    return l.childNodes.length ? l : null; };
 })(window);
