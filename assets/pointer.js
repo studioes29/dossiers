@@ -8,7 +8,7 @@
   function el(t, c, a){ var x = document.createElement(t); if(c) x.className = c; for(var k in a || {}) x.setAttribute(k, a[k]); return x; }
   function ou(x, y){ var v = y < 34 ? "en haut" : y > 66 ? "en bas" : "au milieu", h = x < 34 ? "à gauche" : x > 66 ? "à droite" : ""; return v + (h ? " " + h : ""); }
   W.Pointer = function(change, racine){
-    var ou0 = racine || document.head; if(!ou0.querySelector(".pt-css")){ var st = el("style", "pt-css"); st.textContent = CSS; ou0.appendChild(st); }
+    var ou0 = racine || document.head; if(!ou0.querySelector(".pt-css") && !document.querySelector("link[href*='pointer.css']")){ var st = el("style", "pt-css"); st.textContent = CSS; ou0.appendChild(st); }
     var P = [], I = [], on = false, dire = change || function(){};
     function numeroter(){ P.sort(function(a, b){ return a.i - b.i || a.o - b.o; }); P.forEach(function(p, n){ p.b.firstChild.textContent = n + 1; p.n.textContent = n + 1; p.b.setAttribute("aria-label", "Repère " + (n + 1)); p.ta.setAttribute("aria-label", "Ce qui doit changer au repère " + (n + 1)); }); dire(); }
     function poser(i, x, y, t){

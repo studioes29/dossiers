@@ -40,4 +40,5 @@
 @media (prefers-reduced-motion:reduce){.pj *{transition:none!important}}
 
 /* corriger en touchant l'image */
-.pj-pt{margin:0 0 14px;padding:14px 18px;border-radius:16px;background:#141414;color:#F1EBDF;scroll-margin-top:16px}.pj-pt[hidden]{display:none}.pj-im+.pj-im{margin-top:14px}
+.pj .pj-pt{margin:18px 0 0;padding:14px 18px;border-radius:16px;background:#F1EBDF;color:#141414;scroll-margin-top:16px}.pj .pj-pt[hidden]{display:none}.pj-im+.pj-im{margin-top:14px}
+.pj .pj-im{overflow:visible}.pj .pj-im img{border-radius:18px}.pj .pt-l{margin:14px 0 0;padding:0}
