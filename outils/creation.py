@@ -21,6 +21,11 @@ def deposer(i, man):
             o = open(p, 'rb').read(); total += len(o); assert len(o) < 30e6, f'{p} dépasse 30 Mo'
             if f['role'] == 'apercu': assert len(o) < 1.1e6, f'{p} : un aperçu fait moins de 1 Mo'
             iv = secrets.token_bytes(12); f['src'] = f'{n:02d}.bin'; open(f"{R}/c/{d}/{f['src']}", 'wb').write(iv + AESGCM(cle).encrypt(iv, o, None)); f.setdefault('nom', os.path.basename(p))
+            if f['role'] == 'apercu':  # une version légère, pour que la carte s'affiche tout de suite dans Hors-champ
+                try:
+                    import io; from PIL import Image; im = Image.open(io.BytesIO(o)).convert('RGB'); im.thumbnail((720, 720), Image.LANCZOS); b = io.BytesIO(); im.save(b, 'JPEG', quality=74, progressive=True)
+                    iv = secrets.token_bytes(12); f['mini'] = f'{n:02d}-mini.bin'; open(f"{R}/c/{d}/{f['mini']}", 'wb').write(iv + AESGCM(cle).encrypt(iv, b.getvalue(), None))
+                except Exception as e: print('aperçu léger non fait :', e)
         F.append(f)
     json.dump([{k: f[k] for k in ('src', 'nom', 'role', 'livrable') if k in f} for f in F], open(f'/tmp/creation-{d}-liste.json', 'w'))
     li = json.dumps(F, ensure_ascii=False).encode(); iv = secrets.token_bytes(12); open(f'{R}/c/{d}/liste.bin', 'wb').write(iv + AESGCM(cle).encrypt(iv, li, None))
