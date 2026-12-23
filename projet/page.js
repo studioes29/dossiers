@@ -1,11 +1,13 @@
 /* La page projet en ligne : lit le lien (#jeton), interroge la fonction « projet », affiche. */
 (function(){
   "use strict";
-  var FN = "https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/projet", app = document.getElementById("app"), q = new URLSearchParams(location.search), jeton = (location.hash || "").slice(1).split("&")[0], moi = false;
+  var FN = "https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/projet", app = document.getElementById("app"), q = new URLSearchParams(location.search), jeton = (location.hash || "").slice(1).split(/[&.]/)[0], moi = false, ouv = document.getElementById("ouv");
   try{ if(q.has("moi")) localStorage.setItem("pj-moi", "1"); moi = localStorage.getItem("pj-moi") === "1"; }catch(e){}
   function appel(corps){ return fetch(FN, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.assign({jeton:jeton, moi:moi}, corps))}).then(function(r){ return r.json(); }); }
   function api(corps){ return appel(corps).then(function(r){ if(!r.erreur && r.proc) r.jeton = jeton; return r; }); }
-  function mot(t, s){ app.className = "pj"; app.textContent = ""; var x = document.createElement("section"), h = document.createElement("h1"), e = document.createElement("em"); x.className = "pj-s pj-1"; h.textContent = t; e.textContent = s; h.appendChild(e); x.appendChild(h); app.appendChild(x); }
+  /* le logo s'efface et la page monte à sa place, une seule fois */
+  function entrer(){ app.hidden = false; if(!ouv) return; var o = ouv; ouv = null; o.classList.add("part"); app.classList.add("entre"); setTimeout(function(){ o.remove(); app.classList.remove("entre"); }, 900); }
+  function mot(t, s){ app.className = "pj"; app.textContent = ""; var x = document.createElement("section"), h = document.createElement("h1"), e = document.createElement("em"); x.className = "pj-s pj-1"; h.textContent = t; e.textContent = s; h.appendChild(e); x.appendChild(h); app.appendChild(x); entrer(); }
   function ouvrir(n){
     var ses = q.get("paye") || "", sui = q.get("suivi") || "";
     appel({action:"lire", session:ses || undefined, suivi:sui || undefined}).then(function(d){
@@ -13,8 +15,8 @@
       if(ses && !d.suivi.paye && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(sui && d.suivi.mensuel && !d.suivi.mensuel.actif && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(ses || sui) history.replaceState(null, "", location.pathname + location.hash);
-      d.jeton = jeton; if(ses && d.suivi.paye) d.signe = 1; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
-      PageProjet.rendre(app, d, api); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
+      d.jeton = jeton; if(ses && d.suivi.paye) d.signe = 1; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.querySelector("meta[name=theme-color]").content = d.marque === "fill" ? "#EDE8DF" : "#141414"; try{ localStorage.setItem("pj-b-" + jeton, d.marque); }catch(e){} document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
+      PageProjet.rendre(app, d, api); entrer(); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
     }, function(){ mot("Un instant", "La page ne répond pas. Rechargez-la, ou écrivez à contact@studioes.fr."); });
   }
   if(!jeton) mot("Lien incomplet", "Utilisez le lien reçu par e-mail."); else ouvrir(0);

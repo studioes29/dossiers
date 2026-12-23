@@ -14,7 +14,7 @@ import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { identifiant, relever } from "./courrier.ts";
-import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
+import { ancre, acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -200,7 +200,7 @@ async function page(req: Request, b: any) {
     await sb.from("projet").update(coord).eq("id", p.id); Object.assign(p, coord);
     await annuler(p, "relance%");
     if (mode === "carte") {
-      const st = stripe(), num = p.devis.num, idA = crypto.randomUUID(), retour = `${PAGE}?paye={CHECKOUT_SESSION_ID}#${p.jeton}`, commun = { locale: "fr" as const, client_reference_id: `projet:${p.id}`, customer_email: p.email, metadata: { type: "projet", projet: p.id, devis: num, acompte: idA }, success_url: retour, cancel_url: `${PAGE}#${p.jeton}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 };
+      const st = stripe(), num = p.devis.num, idA = crypto.randomUUID(), retour = `${PAGE}?paye={CHECKOUT_SESSION_ID}${ancre(p)}`, commun = { locale: "fr" as const, client_reference_id: `projet:${p.id}`, customer_email: p.email, metadata: { type: "projet", projet: p.id, devis: num, acompte: idA }, success_url: retour, cancel_url: `${PAGE}${ancre(p)}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 };
       const suivi = Number(p.devis.mensuel ?? 0), total = Number(p.devis.total), mens = fois ? Math.floor(total * 100 / fois) / 100 : 0;
       try {
         const s = fois
@@ -230,7 +230,7 @@ async function page(req: Request, b: any) {
       const s = await stripe().checkout.sessions.create({ mode: "subscription", locale: "fr", payment_method_types: ["card"], client_reference_id: `suivi:${p.id}`, customer_email: p.email,
         line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(Number(p.devis.mensuel) * 100), recurring: { interval: "month" }, product_data: { name: SUIVI_NOM, description: "Résiliable à tout moment, un mois de préavis.", metadata: { role: "suivi" } } } }],
         metadata: { type: "projet", projet: p.id }, subscription_data: { description: `Studio ES, devis ${p.devis.num} : suivi mensuel`, metadata: metaSuivi(p) },
-        success_url: `${PAGE}?suivi={CHECKOUT_SESSION_ID}#${p.jeton}`, cancel_url: `${PAGE}#${p.jeton}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 });
+        success_url: `${PAGE}?suivi={CHECKOUT_SESSION_ID}${ancre(p)}`, cancel_url: `${PAGE}${ancre(p)}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 });
       await suivre(p, { session_suivi: s.id }); return json({ url: s.url });
     } catch (e) { console.error("suivi", e); return json({ erreur: "La page de paiement ne s'ouvre pas pour le moment. Réessayez dans un instant." }, 502); }
   }

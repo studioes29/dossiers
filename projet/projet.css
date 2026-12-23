@@ -4,3 +4,18 @@
 :root{--pj-doux:url(../assets/saison/t_doux.webp);--pj-nuit:url(../assets/saison/t_sombre.webp)}
 html{background:#141414;-webkit-text-size-adjust:100%}html.fill{background:#EDE8DF}body{margin:0}
 @media print{html{background:#fff!important}}
+
+#app[hidden]{display:none}
+/* l'ouverture : le logo de la bonne marque, au centre, le temps de lire le projet */
+html{transition:background-color .3s}.ouv{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;pointer-events:none;color:#F6F1E7;transition:opacity .16s}.ouv.part{opacity:0}
+.ouv svg{display:block;overflow:visible}.ouv .f{display:none;width:148px}.ouv .e{height:104px}html.fill .ouv{color:#1A1A1A}html.fill .ouv .f{display:block}html.fill .ouv .e{display:none}
+.ouv p{position:absolute;left:0;right:0;top:calc(50% + 84px);margin:0;text-align:center;font:italic 300 18px/1.3 Urbanist,sans-serif;letter-spacing:-.01em;opacity:0;animation:ouv-p .4s 3.5s forwards}
+.ouv .t1,.ouv .t2{stroke-dasharray:1 2;animation:ouv-t 2.6s cubic-bezier(.45,.05,.3,1) infinite both}.ouv .t2{animation-name:ouv-u}
+.ouv .s{animation:ouv-s 2.6s cubic-bezier(.45,.05,.3,1) infinite both}
+@keyframes ouv-t{0%{stroke-dashoffset:1}28%,84%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ouv-u{0%,24%{stroke-dashoffset:1;opacity:0}25%{opacity:1}52%,84%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ouv-s{0%{clip-path:inset(0 0 100% 0)}42%,84%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0);opacity:0}}
+@keyframes ouv-p{to{opacity:.75}}
+.entre>.pj-s{animation:ouv-m .6s cubic-bezier(.2,.8,.2,1) .13s both}.entre>.pj-s:nth-child(2){animation-delay:.19s}.entre>.pj-s:nth-child(n+3){animation-delay:.25s}@keyframes ouv-m{from{transform:translateY(34px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ouv .t1,.ouv .t2,.ouv .s,.entre>.pj-s{animation:none}.ouv .t1,.ouv .t2{stroke-dasharray:none}}
+@media print{.ouv{display:none}}

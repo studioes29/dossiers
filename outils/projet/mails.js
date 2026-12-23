@@ -24,7 +24,9 @@ export const soireeDe = (P) => { if (P.proc !== "saison" || P.marque === "fill")
 export const soldeDe = (P) => { if (P.proc === "pret") return 0; const pub = P.type_client === "public", t = Number(P.devis?.total ?? 0), m = Number(P.devis?.mensuel ?? 0); if (!pub && (P.marque === "fill" || P.suivi?.accord?.fois)) return 0; return Math.round((pub ? (P.marque === "fill" && !t ? m : t) : t - acompteDe(P)) * 100 - (soireeDe(P)?.reste ?? 0) * 100) / 100; };
 const ligneSoiree = (P) => { const x = P.suivi?.accord?.fois ? null : soireeDe(P); return x ? [[x.n > 1 ? "Soirées photo" : "Soirée photo", `${eur(x.reste)}, après la prise de vue`]] : []; };
 const lignesDevis = (P) => { const d = P.devis ?? {}, l = (d.lignes ?? []).map((x) => [ech(x.l), (x.des ? "dès " : "") + eur(x.p * (x.q || 1)) + (x.mois ? " par mois" : "")]); if ((d.lignes ?? []).filter((x) => !x.mois).length > 1) l.push(["Total", ((d.lignes ?? []).some((x) => x.des && !x.mois) ? "dès " : "") + eur(d.total)]); return l; };
-const lien = (P, a) => `${PAGE}${a ? "?" + a : ""}#${P.jeton ?? "exemple"}`;
+// « .f » dit à la page, avant même de lire le projet, qu'elle s'ouvre aux couleurs de Fill
+export const ancre = (P) => `#${P.jeton ?? "exemple"}${P.marque === "fill" ? ".f" : ""}`;
+const lien = (P, a) => `${PAGE}${a ? "?" + a : ""}${ancre(P)}`;
 const pub = (P) => P.type_client === "public";
 // le prix d’une commande : un total, un montant mensuel, ou les deux
 export const prixDe = (P) => { const d = P.devis ?? {}, t = Number(d.total) || 0, m = Number(d.mensuel) || 0; return t ? eur(t) + (m ? `, puis ${eur(m)} par mois` : "") : `${eur(m)} par mois`; };
