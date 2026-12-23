@@ -2,7 +2,7 @@
 
 Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exemple-saison/`.
 
-- `_modele-saison3/index.html`, `assets/saison3.css`, `assets/saison3.js`, `assets/saison3/` : la page, commune à tous.
+- `_modele-saison3/index.html`, `assets/saison3.css`, `assets/saison3.js`, `assets/saison3/` : la page, commune à tous. Le sélecteur de dates est en tuiles au-dessus de la table (nombre par rangée : `--n`, posé par le script).
 - `outils/saison.py <slug> <source> --cle K` : contrôle les dates et les pièces, puis écrit le dossier chiffré. Les textes sont dans `data.json`, les supports de chaque date dans `d0.json`, `d1.json`… (chargés au moment où on les regarde).
 - La source reste hors du dépôt : `lieu.json`, `gabarit.html` (le dessin du lieu, une fonction `faire(p, d, format)`), photos, `pieces/`.
 

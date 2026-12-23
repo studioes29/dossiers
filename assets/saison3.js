@@ -23,8 +23,8 @@ const coupe=()=>$$('.enc,.rc').forEach(c=>{const f=c.querySelector(':scope>.im')
 OUV.forEach((id,k)=>{const d=D.find(x=>x.id==id);$('#ta').append(piece(`${id}-affiche`,`Affiche ${d.nom}`,900,1273,'o'+(k+1)))});
 const teinte=(c,k=.72)=>{const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),b=[222,212,194];return'rgb('+n.map((v,i)=>Math.round(v*(1-k)+b[i]*k)).join()+')'};
 // vos dates
-const li=$('#li'),tb=$('#tb');let cur=-1,auto=null;
-D.forEach((d,i)=>{const b=document.createElement('button');b.type='button';b.style.setProperty('--c',d.c);b.innerHTML=`<span>${d.j} ${d.n} ${d.m}</span><b>${d.nom}</b><small>${d.g}</small>`;b.onclick=()=>{arret();voir(i)};b.onpointerenter=()=>charge(i);li.append(b)});
+const li=$('#li'),tb=$('#tb'),sur=c=>{const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16)/255;return v<=.04?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b>.18?'#141414':'#F7F4EC'};li.style.setProperty('--n',D.length<7?D.length:D.length<9?4:5);let cur=-1,auto=null;
+D.forEach((d,i)=>{const b=document.createElement('button');b.type='button';b.style.setProperty('--c',d.c);b.style.setProperty('--t',sur(d.c));b.innerHTML=`<span>${d.j} ${d.n} ${d.m}</span><b>${d.nom}</b><small>${d.g}</small>`;b.onclick=()=>{arret();voir(i)};b.onpointerenter=()=>charge(i);li.append(b)});
 const lots={},charge=async i=>{await(lots[i]=lots[i]||ouvrir(`d${i}.json`).then(o=>prend(o.images)));return Promise.all(F.map(f=>{const m=new Image;m.src=U(`${D[i].id}-${f[0]}`);return m.decode().catch(()=>{})}))};
 async function voir(i,sec){if(i==cur)return;cur=i;const d=D[i];[...li.children].forEach((b,k)=>b.setAttribute('aria-pressed',k==i));
  const b=li.children[i];if(li.scrollWidth>li.clientWidth+4)li.scrollTo({left:b.offsetLeft-18,behavior:calme||sec?'auto':'smooth'});

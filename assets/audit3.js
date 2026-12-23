@@ -27,11 +27,11 @@ const doc=(d,n)=>{const k=K[d.k],x=document.createElement('span');x.className=`d
 const pose=(x,p)=>{x.style.left=p[0]+'%';x.style.top=p[1]+'%';x.style.width=p[2]+'%';x.style.setProperty('--a',(p[3]||0)+'deg')};
 const outil=t=>{const x=document.createElement('span');x.className='d out';x.style.aspectRatio=1.1;x.innerHTML=`<div class="p"><h4>${e(t.outil.h)}</h4>${t.outil.x.map(c=>`<label><span>${e(c[0])}</span><span>${e(c[1])}</span></label>`).join('')}<div class="so">${t.outil.s.map(s=>`<span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${e(s)}</span>`).join('')}</div></div>`;return x};
 // dispositions : [gauche, haut, largeur, angle] en % de la table, ordinateur puis mobile
-const mob=()=>innerWidth<=860,P={5:[[[4,5,27,-2],[34,6,22.5,1.6],[37,46.5,22,-1.4],[62.5,61,30,1.2],[73,14.5,23.5,2]],[[3.5,3,47,-2],[53,5,42,1.6],[5,45,42,-1.4],[47,65.5,48,1.4],[52,29,41,2.2]]],
- 4:[[[4.5,6,25,-2],[32,9,25,1.4],[70,15,25,2.2],[45,49,26,-1.4]],[[3.5,4,45,-2],[51,6.5,45,1.6],[5,50,45,1.4],[51,54,45,-1.6]]],
- 3:[[[4,6,50,-1.4],[66,15,28,2],[36.5,58,38,1.2]],[[4,4,86,-1.6],[46,35,48,2],[5,67,64,-1.2]]],r:[[[4,5,38,-2],[29,33.5,38,1.3],[33.5,65,37,-1],[69.5,16,26.5,2.2]],[[4,4,66,-2],[30,25,66,1.4],[5,48,64,-1],[51,59,44,2]]],f:[[[4,5,27,-2],[33,8,27,1.4],[63,17,33,2],[47,56,39,-1.4]],[[3.5,4,46,-2],[51,6.5,45,1.6],[5,48.5,64,1.4],[31,67,64,-1.4]]]};
+const mob=()=>innerWidth<=860,P={5:[[[3,7,20.5,-2],[25.5,5,19.5,1.6],[47,6.5,18.5,-1.4],[35.5,52,21,1.2],[71,17,23,2]],[[3.5,3,47,-2],[53,5,42,1.6],[5,45,42,-1.4],[47,65.5,48,1.4],[52,29,41,2.2]]],
+ 4:[[[3.5,6,22.5,-1.8],[27.5,11,22.5,1.3],[51,7,22,-1],[74.5,17,22,2]],[[3.5,4,45,-2],[51,6.5,45,1.6],[5,50,45,1.4],[51,54,45,-1.6]]],
+ 3:[[[3.5,8,37,-1.4],[43,8,24.5,1.6],[65.5,30,30,-1.2]],[[4,4,86,-1.6],[46,35,48,2],[5,67,64,-1.2]]],r:[[[3.5,7,27.5,-1.8],[24,47,29,1.3],[44,8,28,-1],[74.5,16,22,2]],[[4,4,66,-2],[30,25,66,1.4],[5,48,64,-1],[51,59,44,2]]],f:[[[3.5,6,22.5,-1.8],[27.5,10,22.5,1.3],[51.5,14,26,-1],[67,53,29,1.6]],[[3.5,4,46,-2],[51,6.5,45,1.6],[5,48.5,64,1.4],[31,67,64,-1.4]]]};
 const dispo=t=>P[t.p||t.docs.length][mob()?1:0],range=(t,i)=>{const n=t.docs.length,k=K[t.docs[i].k][0],m=mob();if(m){const w=n>4?16.6:n>3?21:27,g=(90-w*n)/(n-1||1);return[5+i*(w+g),74,w,0]}
- const c=n>3?2:1,q=i%c,r=Math.floor(i/c),w=c==1?Math.min(27,20.5*k):n>4?Math.min(19.5,20.6*k):Math.min(20,k>1?20:29*k);return[c==2?(n>4&&i==4?66.5:56+q*21.5)+(20-w)/2:62+(27-w)/2,13.5+r*(n>4?28.4:c==1?28.5:40),w,0]};
+ const c=n==4?2:3,l=Math.ceil(n/c),r=Math.floor(i/c),q=i%c,m2=Math.min(c,n-r*c),w=k>1?(c==2?20:16.5):(l>1?20.4:23)*k,h=w/k*2,pas=c==2?23:18.6;return[69.5+(q-(m2-1)/2)*pas-w/2,(l>1?33+r*43:52)-h/2,w,0]};
 const teinte=(c,k=.72)=>{const n=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),b=[222,212,194];return'rgb('+n.map((v,i)=>Math.round(v*(1-k)+b[i]*k)).join()+')'};
 // encoches
 const chemin=(W,H,r,g,d)=>{const A=(x,y,s,q=r)=>`A${q} ${q} 0 0 ${s} ${x.toFixed(2)} ${y.toFixed(2)}`,ok=n=>n&&n.w>2*r&&n.h>2*r;let p=`M0 ${r}`+A(r,0,1);if(ok(d))p+=`H${W-d.w-r}`+A(W-d.w,r,1)+`V${d.h-r}`+A(W-d.w+r,d.h,0)+`H${W-r}`+A(W,d.h+r,1);else p+=`H${W-r}`+A(W,r,1);
@@ -41,13 +41,13 @@ document.getElementById('att').remove();document.documentElement.classList.remov
 // ---- l'ouverture : la même date, sur chaque support
 const ouvre=()=>{const a=$('#ta');a.replaceChildren();a.style.setProperty('--tc',teinte(L.theme.accent,.8));const Q=mob()?[[3,3,45,-3],[52,3,44,2.5],[4,53,42,2.5],[49,52,47,-2]]:[[25,6,21,-4],[48.5,3.5,17,2.5],[59,47,17,-2.5],[77.5,57,20,3],[72,16.5,18.5,4]];T[0].docs.slice(0,Q.length).forEach((d,i)=>{const x=doc(d,i+1);pose(x,Q[i]);a.append(x)})};
 // ---- les tâches
-const li=$('#li'),tb=$('#tb'),st=$('#st');let cur=-1,et=0,auto=null;
-T.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.style.setProperty('--c',L.theme.accent);b.innerHTML=`<span style="white-space:normal;opacity:1"><em>${e(t.service)}</em><b>${e(ty(t.titre))}</b></span><small>${e(ty(t.temps+' '+t.unite))}</small>`;b.onclick=()=>{fin();voir(i)};li.append(b)});
+const li=$('#li'),tb=$('#tb');li.style.setProperty('--n',T.length);let cur=-1,et=0,auto=null;
+T.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML=`<em>${e(t.service)}</em><b>${e(ty(t.titre))}</b><small>${e(ty(t.temps+' '+t.unite))}</small>`;b.onclick=()=>{fin();voir(i)};li.append(b)});
 const place=()=>{const t=T[cur],D=[...tb.querySelectorAll('.d:not(.out):not(.vx)')];tb.classList.toggle('B',!!et);D.forEach((x,i)=>pose(x,et?range(t,i):dispo(t)[i]));$$('.bas button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.e==et));$('#tps').textContent=et?'À mesurer':ty(t.temps);$('#uni').textContent=et?'avec les agents, pendant l’audit':ty(t.unite+', estimation');requestAnimationFrame(coupe)};
 function voir(i,sec){if(i==cur)return;cur=i;const t=T[i];[...li.children].forEach((b,k)=>b.setAttribute('aria-pressed',k==i));const b=li.children[i];if(li.scrollWidth>li.clientWidth+4)li.scrollTo({left:b.offsetLeft-18,behavior:calme||sec?'auto':'smooth'});
  [...tb.children].forEach(o=>{o.classList.add('vx');o.style.opacity=0;setTimeout(()=>o.remove(),calme||sec?0:420)});et=0;tb.classList.remove('B');tb.style.setProperty('--tc',teinte([L.theme.accent,L.theme.accent2,'#7E8F8A',L.theme.accent2,L.theme.accent][i%5],.76));
  t.docs.forEach((d,k)=>{const x=doc(d,k+1);tb.append(x);if(!calme&&!sec)x.animate([{translate:`${[-10,8,14,6,-8][k]}% -24%`,scale:1.08,opacity:0},{opacity:1,offset:.4},{translate:'0 0',scale:1,opacity:1}],{duration:820,delay:120+k*90,easing:'cubic-bezier(.2,.9,.25,1)',fill:'backwards'})});
- const o=outil(t);pose(o,mob()?[5,5,90,0]:[4.5,7,48,0]);tb.append(o);const u=document.createElement('span');u.className='une';u.textContent=t.outil.n||'une seule fois';u.style.cssText=mob()?'left:'+(t.outil.n?20:30)+'%;top:60.5%;--ut:42px':'left:'+(t.outil.n?9:17)+'%;top:64%;--ut:clamp(34px,4.4vw,68px)';tb.append(u);
+ const o=outil(t);pose(o,mob()?[5,5,90,0]:[3.5,5.5,33,0]);tb.append(o);const u=document.createElement('span');u.className='une';u.textContent=t.outil.n||'une seule fois';u.style.cssText=mob()?'left:'+(t.outil.n?20:30)+'%;top:60.5%;--ut:42px':'left:'+(t.outil.n?13:15)+'%;top:67.5%;--ut:clamp(28px,3.5vw,54px)';tb.append(u);
  $('#vu').textContent=ty(t.vu);$('#ou').textContent=ty(t.gain);place();requestAnimationFrame(coupe)}
 const fin=()=>{clearInterval(auto);auto=0};
 $$('.bas button').forEach(b=>b.onclick=()=>{fin();et=+b.dataset.e;place()});
