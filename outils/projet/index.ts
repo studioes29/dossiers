@@ -1,7 +1,8 @@
 // Suivi de projet (Studio ES et Fill) : la page unique du client (https://dossiers.studioes.fr/projet/#<jeton>), les
 // mails du suivi, les alertes à Ewen et les rendez-vous cal.com. Source : dossiers/outils/projet/ (dépôt studioes29/dossiers).
-//   POST {action, jeton, …}  depuis la page du client : lire, accepter, question, cadrage, relire, suivi
+//   POST {action, jeton, …}  depuis la page du client : lire, accepter, fil, question, cadrage, relire, suivi
 //   POST ?cal                 depuis cal.com : réservation, report, annulation
+//   POST {action:"relever"}  (jeton pilote) : les réponses par mail rejoignent la conversation (courrier.ts)
 //   POST {action:"tournee"}  (jeton pilote) : alertes à Ewen, mails dus, paiements à confirmer, rappels internes
 // Un mail automatique ne part que si Ewen a validé son modèle dans Hors-champ (table projet_modele).
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
@@ -12,6 +13,7 @@ import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
+import { identifiant, relever } from "./courrier.ts";
 import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
@@ -59,10 +61,11 @@ const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut:
 const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom").eq("projet_id", id).eq("genre", "jointe").order("cree")).data ?? [];
 // la saison et ses soirées photo : deux pages, reliées l'une à l'autre
 const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc !== "saison") return []; const q = sb.from("projet").select("jeton, objet, proc, suivi"), { data } = par ? await q.eq("id", par) : await q.eq("suivi->>parent", p.id).order("cree"); return (data ?? []).map((x: any) => ({ jeton: x.jeton, objet: x.objet ?? objetDe(x), date: x.suivi?.date ?? null, proc: x.proc })); };
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; await facturesDe(p); return { factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: await joints(p.id),
+const filDe = async (p: P) => ((await sb.rpc("projet_fil", { p: p.id })).data ?? []) as any[];
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; await facturesDe(p); return { fil: await filDe(p), factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: await joints(p.id),
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: await liees(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, parent: !!s.parent } }; };
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -154,8 +157,10 @@ async function page(req: Request, b: any) {
     if (b.suivi) { try { await confirmerSuivi(p, String(b.suivi)); } catch (e) { console.error("suivi", e); } return rendre(); }
     if (b.session) { try { await confirmer(p, String(b.session)); } catch (e) { console.error("paiement", e); } return rendre(); }
     if (f.has("devis") && !f.has("devis_vu") && !b.moi) { await noter(p, "devis_vu", "client", "Devis ouvert."); f.add("devis_vu"); }
-    return json(await vue(p, f));
+    const V = await vue(p, f); if (!b.moi && V.fil.some((x: any) => x.qui === "toi")) await sb.rpc("projet_fil_vu", { p: p.id }); return json(V);
   }
+  // la conversation seule, relue pendant que la page est ouverte
+  if (action === "fil") { const L = await filDe(p); if (!b.moi && L.at(-1)?.qui === "toi") await sb.rpc("projet_fil_vu", { p: p.id }); return json({ fil: L }); }
   if (action === "pdf") {
     if (!f.has("devis")) return json({ erreur: "Ce devis n'est pas encore prêt." }, 409);
     if (p.suivi?.parent) return json({ erreur: "Le devis est sur la page de votre saison." }, 409);
@@ -167,10 +172,12 @@ async function page(req: Request, b: any) {
     try { return json(await pdfFacture(x.id)); } catch (e) { console.error("facture", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
   }
   if (action === "question") {
-    const t = net(b.texte, 3000); if (t.length < 2) return json({ erreur: "Écrivez votre question." }, 400);
+    const t = net(b.texte, 6000), ids = (Array.isArray(b.pieces) ? b.pieces : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 10);
+    const pieces = ids.length ? (await sb.from("hc_piece").select("id, nom").in("id", ids).eq("projet_id", p.id).eq("genre", "jointe")).data ?? [] : [];
+    if (t.length < 2 && !pieces.length) return json({ erreur: "Écrivez votre message." }, 400);
     const { count } = await sb.from("projet_evenement").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", "question").gte("le", new Date(Date.now() - 3600e3).toISOString());
-    if ((count ?? 0) >= 6) return json({ erreur: "Vos messages sont bien arrivés. Pour la suite, écrivez à contact@studioes.fr." }, 429);
-    await annuler(p, "relance%"); await noter(p, "question", "client", "Question posée depuis sa page.", { message: t }); return json({ ok: true });
+    if ((count ?? 0) >= 20) return json({ erreur: "Vos messages sont bien arrivés. Pour la suite, écrivez à contact@studioes.fr." }, 429);
+    await annuler(p, "relance%"); await noter(p, "question", "client", "Il t'a écrit depuis sa page.", { message: t || (pieces.length > 1 ? "Des fichiers, sans texte." : "Un fichier, sans texte."), ...(pieces.length ? { pieces } : {}) }); return json({ ok: true, fil: await filDe(p) });
   }
   if (action === "accepter") {
     if (!f.has("devis")) return json({ erreur: "Ce devis n'est pas encore ouvert à l'accord." }, 409);
@@ -229,15 +236,16 @@ async function page(req: Request, b: any) {
   }
   // logo, photos, textes : le client les dépose depuis sa page, sans passer par un service de transfert
   if (action === "joindre" || action === "retirer") {
-    if (!f.has("accord") && !f.has("acompte")) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
+    const libre = b.fil === true; if (!f.has("accord") && !f.has("acompte") && !(libre && (await joints(p.id)).length < 10)) return json({ erreur: libre ? "Dix fichiers au plus avant votre accord. Pour la suite, collez un lien." : "Votre accord est attendu avant cette étape." }, 409);
     if (action === "retirer") { if (/^[0-9a-f-]{36}$/.test(String(b.id ?? ""))) await sb.from("hc_piece").delete().eq("id", b.id).eq("projet_id", p.id).eq("genre", "jointe"); return json({ fichiers: await joints(p.id) }); }
     const nom = net(b.nom, 100).replace(/[\\/:*?"|]+/g, " ").trim(), ext = (/\.([a-z0-9]{2,5})$/i.exec(nom)?.[1] ?? "").toLowerCase(), c = String(b.contenu ?? "");
     const T: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
     if (!T[ext] && !/^(svg|ai|eps|psd|indd|docx?|xlsx?|pptx?|odt|ods|csv|txt|zip|heic)$/.test(ext)) return json({ erreur: `Ce type de fichier n'est pas accepté : ${nom}.` }, 400);
     if (!c || c.length > 11e6 || !/^[A-Za-z0-9+/=]+$/.test(c)) return json({ erreur: `${nom} dépasse 8 Mo. Envoyez-le par un lien, dans vos réponses.` }, 400);
     if ((await joints(p.id)).length >= 30) return json({ erreur: "Trente fichiers au plus. Pour la suite, collez un lien dans vos réponses." }, 409);
-    const { error } = await sb.rpc("piece_ajouter", { p_projet: p.id, p_genre: "jointe", p_nom: nom, p_mime: T[ext] ?? "application/octet-stream", p_b64: c, p_ordre: 0 });
+    const { data: idP, error } = await sb.rpc("piece_ajouter", { p_projet: p.id, p_genre: "jointe", p_nom: nom, p_mime: T[ext] ?? "application/octet-stream", p_b64: c, p_ordre: 0 });
     if (error) { console.error("joindre", error.message); return json({ erreur: "Ce fichier n'est pas passé. Réessayez." }, 500); }
+    if (libre) return json({ piece: { id: idP, nom }, fichiers: await joints(p.id) });
     // déposé après les réponses : une seule alerte par quart d'heure, même pour vingt photos
     if (f.has("cadrage")) { const { count } = await sb.from("projet_evenement").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", "fichiers").gte("le", new Date(Date.now() - 900e3).toISOString()); if (!count) await noter(p, "fichiers", "client", "Fichiers ajoutés sur sa page."); }
     return json({ fichiers: await joints(p.id) });
@@ -335,7 +343,7 @@ async function tournee() {
   for (const e of (al ?? []).sort((x: any, y: any) => x.id - y.id)) { const m = alerteDe(e.projet, e); let joint: any[] = [];
     // sa copie de la facture, à ranger dans sa comptabilité
     const nf = /\bFacture(?: de solde)? ((?:F-\d{4}|ESSAI)-\d+)/i.exec(e.texte)?.[1]; if (nf) try { const { data: x } = await sb.from("facture_emise").select("id").eq("num", nf).maybeSingle(); if (x) { const d = await pdfFacture(x.id); joint = [{ name: d.nom, content: d.contenu }]; } } catch (er) { console.error("copie facture", er); }
-    const r = await envoyerSmtp({ sender: { name: e.projet.marque === "fill" ? "Hors-champ · Fill" : "Hors-champ", email: EWEN }, to: [{ email: EWEN }], ...(e.qui === "client" && e.projet.email ? { replyTo: { email: e.projet.email, name: e.projet.contact ?? undefined } } : {}), subject: m.objet, htmlContent: m.html, ...(joint.length ? { attachment: joint } : {}) });
+    const r = await envoyerSmtp({ sender: { name: e.projet.marque === "fill" ? "Hors-champ · Fill" : "Hors-champ", email: EWEN }, to: [{ email: EWEN }], replyTo: { email: "contact@studioes.fr" }, headers: { "Message-ID": await identifiant(CLE, "a", e.id) }, subject: m.objet, htmlContent: m.html, ...(joint.length ? { attachment: joint } : {}) });
     if (r.ok) bilan.alertes++; else await sb.from("projet_evenement").update({ alerte_le: null }).eq("id", e.id); }
   // 4. mails aux clients
   const { data: mod } = await sb.from("projet_modele").select("cle, valide"), OK = new Set((mod ?? []).filter((x: any) => x.valide).map((x: any) => x.cle));
@@ -346,12 +354,13 @@ async function tournee() {
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
     if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
+    if (m.corps) { p.suivi = { ...p.suivi, message: m.corps }; if (!m.corps.objet && m.repond) { const { data: q } = await sb.from("projet_evenement").select("detail").eq("projet_id", p.id).eq("cle", "question").eq("detail->>mid", m.repond).limit(1).maybeSingle(); if (q?.detail?.sujet) p.suivi.message = { ...m.corps, re: q.detail.sujet }; } }
     await facturesDe(p); if (m.cle === "virement" && !p.factures.length) p.sans_rib = true;
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
     let jointe: any[] = []; if (/^(confirme|virement)$/.test(m.cle) && p.suivi?.accord?.nom && p.suivi.accord.mode !== "bon") try { const d = await pdfDe(p); jointe = [{ name: d.nom, content: d.contenu }]; } catch (e) { console.error("devis joint", e); }
     const Q: Record<string, string[]> = { virement: ["acompte", "commande"], confirme: p.suivi?.accord?.mode === "virement" ? [] : ["acompte", "commande", "echeance"], facture_a: ["acompte", "commande", "echeance"], facture: p.type_client === "public" ? [] : ["solde"], rappel_facture: ["solde", "total", "commande"], facture_mois: ["echeance", "suivi"], suivi: ["suivi"] };
     const fj = [...p.factures].reverse().find((x: any) => (Q[m.cle] ?? []).includes(x.quoi)); if (fj) try { const d = await pdfFacture(fj.id); jointe.push({ name: d.nom, content: d.contenu }); } catch (e) { console.error("facture jointe", e); if (/^facture/.test(m.cle)) { await sb.from("projet_mail").update({ statut: "prevu" }).eq("id", m.id); continue; } }
-    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, subject: (p.essai ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
+    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, headers: { "Message-ID": await identifiant(CLE, "m", m.id), ...(m.repond ? { "In-Reply-To": m.repond, References: m.repond } : {}) }, subject: (p.essai && !p.suivi?.message?.re ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
       if (fj) await sb.from("facture_emise").update({ envoyee_le: new Date().toISOString() }).eq("id", fj.id);
       if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
@@ -377,9 +386,9 @@ Deno.serve(async (req) => {
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {
     if (u.searchParams.has("cal")) return await calcom(b);
-    if (b.action === "tournee" || b.action === "prelevement") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
-      return json(b.action === "prelevement" ? await prelevement(b) : await tournee()); }
+      return json(b.action === "relever" ? await relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
     return await page(req, b);
   } catch (e) { console.error(e); return json({ erreur: "Le service ne répond pas pour le moment. Réessayez dans un instant." }, 500); }
