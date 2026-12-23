@@ -43,7 +43,7 @@ h2{font-size:clamp(54px,8vw,124px)}
 /* la corde et les pièces */
 .sc{position:relative;margin-top:8px}
 .cd{position:absolute;left:0;right:0;top:0;height:var(--ch);background:url(fill3/corde.webp) 0 0/var(--cw) var(--ch) repeat-x;pointer-events:none;z-index:0}
-.co{position:relative;z-index:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;margin-bottom:-44px;padding-bottom:50px}
+.co{position:relative;z-index:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory;margin-bottom:-44px;padding-bottom:50px;padding-top:24px;margin-top:-24px}
 .co::-webkit-scrollbar{display:none}
 .co ol{position:relative;display:flex;gap:clamp(26px,4vw,64px);width:max-content;min-width:100%;padding:0 max(9vw,calc((100vw - 1280px)/2 + var(--g)));align-items:flex-start}
 .co li{position:relative;flex:none;scroll-snap-align:center;padding-top:calc(var(--y) - 21px)}
@@ -152,9 +152,9 @@ dialog{border:0;max-width:none;max-height:none;width:100vw;height:100dvh;color:i
 @media(min-width:900px){#ano{gap:0;justify-content:space-between;padding:0 max(24px,calc((100vw - 1560px)/2)) 60px}#ano li{flex:0 1 112px}#ano b{font-size:32px}#ano div{min-height:186px;padding:50px 11px 13px}.px label em{display:inline;margin-left:.35em}.px .x{margin-top:0}}
 @media(min-width:900px) and (max-width:1250px){#ano{gap:16px}#ano li{flex:0 0 118px}}
 .nw{white-space:nowrap}.src,.pd span,.cpr p{text-wrap:pretty}
-.pn{width:16px;height:62px;margin-left:-8px;top:calc(var(--y) - 42px)}
+.pn{width:16px;height:62px;margin-left:-8px;top:calc(var(--y) - 61px)}
 @media(max-width:899px){.px .bs{flex-direction:column;align-items:flex-start}.px .bs .bt.v{padding:0}}
-@media(min-width:900px){.pn{width:19px;height:74px;margin-left:-9.5px;top:calc(var(--y) - 51px)}}
+@media(min-width:900px){.pn{width:19px;height:74px;margin-left:-9.5px;top:calc(var(--y) - 71px)}}
 @media(min-width:1251px){#ano li{flex-basis:101px}#ano div{padding:46px 10px 12px;min-height:174px}#ano b{font-size:30px}#ano span{font-size:15.5px}#ano small{font-size:14.5px}#ano li>i{width:14px;height:55px;margin-left:-7px;top:calc(var(--y,60px) - 34px)}}
 /* les trois formules sous la corde */
 .px label em{display:block;margin-left:0}
