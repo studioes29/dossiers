@@ -28,6 +28,11 @@ def deposer(i, man):
     s = f'/tmp/creation-{i}.sql'; open(s, 'w').write("select public.creation_deposer('" + json.dumps(p, ensure_ascii=False).replace("'", "''") + "'::jsonb);")
     print(f'{len(F)} fichiers, {total / 1e6:.1f} Mo, dossier c/{d}\nSQL : {s} (remplace <SHA> par le commit poussé)')
 def reprendre(d, cle, sortie):
+    if not os.path.isdir(f'{R}/c/{d}'):  # déposé depuis une autre branche : on le relit là où il est
+        import subprocess; g = lambda *x: subprocess.run(['git', '-C', R, *x], capture_output=True, text=True).stdout
+        g('fetch', 'origin', '+refs/heads/*:refs/remotes/origin/*')
+        for b in g('for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin').split():
+            if g('ls-tree', b, f'c/{d}'): g('checkout', b, '--', f'c/{d}'); break
     k = AESGCM(base64.b64decode(cle)); os.makedirs(sortie, exist_ok=True); ouvre = lambda n: (lambda b: k.decrypt(b[:12], b[12:], None))(open(f'{R}/c/{d}/{n}', 'rb').read())
     L = json.loads(ouvre('liste.bin')); open(f'{sortie}/liste.json', 'w').write(json.dumps(L, ensure_ascii=False, indent=1))
     for f in L:
