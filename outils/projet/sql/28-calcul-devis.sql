@@ -7,7 +7,9 @@ begin
   select max(m[1]::int) into n from regexp_matches(libre, '\m([0-9]{2,3}) ?(?:pages|p\.)', 'gi') m where m[1]::int between 29 and 120;
   if n is null then return l; end if;
   k := ceil((n - 28) / 4.0);
-  return l || jsonb_build_object('l', case when k = 1 then 'Cahier de 4 pages de plus' else k || ' cahiers de 4 pages de plus' end, 'p', 180 * k, 'mois', false, 'd', 'La brochure passe de 28 à ' || (28 + 4 * k) || ' pages.');
+  return (select jsonb_agg(x order by i, r) from (select x, i, 0 r from jsonb_array_elements(l) with ordinality y(x, i) union all
+    select jsonb_build_object('l', case when k = 1 then 'Cahier de 4 pages de plus' else k || ' cahiers de 4 pages de plus' end, 'p', 180 * k, 'mois', false, 'd', 'La brochure passe de 28 à ' || (28 + 4 * k) || ' pages.'),
+      (select min(i) from jsonb_array_elements(l) with ordinality y(x, i) where x->>'l' ~* '^brochure'), 1) z);
 end $f$;
 revoke all on function public.projet_supplements(text, jsonb) from public, anon, authenticated;
 
