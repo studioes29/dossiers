@@ -1,0 +1,23 @@
+// Ce que contient chaque facture, d'après le devis signé : lignes et détail repris tels quels, puis les totaux.
+// Pur calcul, sans base : la fonction « projet » l'envoie à facture_emettre, qui prend le numéro.
+import { acompteDe, eur, soldeDe } from "./mails.js";
+const cent = (n) => Math.round(n * 100) / 100;
+const signeDe = (p) => { try { return JSON.parse(p.suivi?.accord?.signe ?? "null")?.devis ?? p.devis ?? {}; } catch { return p.devis ?? {}; } };
+const enLignes = (l) => l.map((x) => ({ l: x.l, d: x.d ?? "", q: Number(x.q) || 1, pu: Number(x.p) || 0 }));
+const jour = (d) => new Date(d ?? Date.now()).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const moisFr = (d) => new Date(d ?? Date.now()).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "Europe/Paris" });
+
+// quoi : acompte (30 % Studio ES), commande (Fill, réglée d'avance), echeance (n sur fois), solde, total (collectivité, après livraison), suivi (un mois)
+export function factureDe(p, quoi, o = {}) {
+  const d = signeDe(p), T = Number(d.total) || 0, m = Number(d.mensuel) || 0, une = enLignes((d.lignes ?? []).filter((x) => !x.mois)), mois = enLignes((d.lignes ?? []).filter((x) => x.mois)), A = acompteDe({ ...p, devis: d });
+  const fac = (q) => (p.factures ?? []).filter((x) => x.quoi === q && !x.annulee), paye = o.payee_le ? jour(o.payee_le) : null;
+  const base = { cle: `${p.id}:${quoi}${o.suffixe ? ":" + o.suffixe : ""}`, marque: p.marque, projet_id: p.id, essai: !!p.essai, quoi, payee_le: paye, moyen: paye ? o.moyen ?? "carte" : null, devis: d.num ?? null, devis_le: d.date ?? null,
+    client: { structure: p.structure, contact: p.contact, adresse: p.adresse, siret: p.siret, type: p.type_client, engagement: p.engagement || null, code_service: p.code_service || null, email: p.email } };
+  if (quoi === "acompte") return { ...base, montant: A, reste: cent(T - A), jours: 15, lignes: une, totaux: [["Total de la commande", eur(T)], ["Solde, facturé à la livraison", eur(T - A)], [paye ? "Acompte de 30 %, réglé" : "Acompte de 30 % à régler", eur(A)]] };
+  if (quoi === "commande") return { ...base, montant: cent(T + m), reste: 0, jours: 15, lignes: [...une, ...mois.map((x) => ({ ...x, l: `${x.l}, premier mois` }))], totaux: [["Total", eur(T + m)]] };
+  if (quoi === "echeance") { const M = Number(o.montant), s = cent(M - (Number(o.mens) || 0)); return { ...base, montant: M, reste: o.n >= o.fois ? 0 : Math.max(0, cent(T - o.mens * o.n)), lignes: [...une, ...(s > 0 ? mois : [])], totaux: [["Total de la commande", eur(T)], [`Mensualité ${o.n} sur ${o.fois}`, eur(o.mens)], ...(s > 0 ? [["Suivi du mois", eur(s)]] : []), ["Total réglé", eur(M)]] }; }
+  if (quoi === "solde") { const S = soldeDe({ ...p, devis: d }), f = fac("acompte")[0]; return { ...base, montant: S, reste: 0, jours: 15, lignes: une, totaux: [["Total de la commande", eur(T)], [`Acompte réglé${f ? `, ${f.num}` : ""}`, `moins ${eur(A)}`], ["Solde à régler", eur(S)]] }; }
+  if (quoi === "total") return { ...base, montant: T || m, reste: 0, jours: 30, lignes: T ? une : mois, totaux: [["Total", eur(T || m)]] };
+  if (quoi === "suivi") return { ...base, montant: Number(o.montant ?? m), reste: 0, lignes: mois.map((x) => ({ ...x, l: `${x.l}, ${moisFr(o.payee_le)}` })), totaux: [["Total", eur(o.montant ?? m)]] };
+  throw new Error("facture inconnue : " + quoi);
+}

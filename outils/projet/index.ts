@@ -10,7 +10,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import * as PDF from "npm:pdf-lib@1.17.1";
 import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { devisPdf } from "./devis-pdf.js";
-import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, suiviDe } from "./mails.js";
+import { facturePdf } from "./facture-pdf.js";
+import { factureDe } from "./facturer.js";
+import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -38,13 +40,26 @@ const suivre = async (p: P, s: Record<string, unknown>) => { p.suivi = { ...p.su
 const prevoir = async (p: P, cle: string, jours = 0) => { let quand = new Date();
   if (jours) { const { data } = await sb.rpc("ajouter_ouvres", { j: quand.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), n: jours }); quand = new Date(`${data}T09:07:00Z`); }
   await sb.from("projet_mail").insert({ projet_id: p.id, cle, prevu: quand.toISOString() }); };
+// ---- factures : numéro pris dans la base (facture_emettre), PDF fabriqué ici puis rangé, jamais refait
+const facturesDe = async (p: P) => { const { data } = await sb.from("facture_emise").select("id, num, quoi, montant, date, echeance, payee_le, moyen").eq("projet_id", p.id).order("cree"); p.factures = data ?? []; return p.factures; };
+const pdfFacture = async (id: string) => {
+  const { data: x } = await sb.from("facture_emise").select("*").eq("id", id).single();
+  if (!x.pdf) { const { pdf: _, ...X } = x, r = await facturePdf(X, PDF, (fontkit as any).default ?? fontkit); const { error } = await sb.rpc("facture_ranger", { p_id: id, p_b64: enB64(r.octets) }); if (error) throw new Error(error.message); }
+  const { data, error } = await sb.rpc("facture_pdf", { p_id: id }); if (error || !data?.b64) throw new Error(error?.message ?? "PDF absent"); return { nom: data.nom, contenu: data.b64 }; };
+// rend la facture, ou null si elle ne peut pas partir (RIB pas encore saisi) : la tournée réessaie
+const emettre = async (p: P, quoi: string, o: Record<string, unknown> = {}) => {
+  await facturesDe(p); const { data, error } = await sb.rpc("facture_emettre", { d: factureDe(p, quoi, o) });
+  if (error) throw new Error(error.message);
+  if (data?.manque) { p.sans_rib = data.manque === "rib"; if (p.sans_rib && !(await faits(p.id)).has("rappel_rib")) await noter(p, "rappel_rib", "auto", "Sa facture attend ton RIB : saisis-le dans Hors-champ, « Mes factures », elle part aussitôt."); return null; }
+  await pdfFacture(data.id).catch((e) => console.error("pdf facture", e)); await facturesDe(p); return data; };
+const prevoirUne = async (p: P, cle: string, quand = new Date()) => { const { count } = await sb.from("projet_mail").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", cle).neq("statut", "annule"); if (count) return false; await sb.from("projet_mail").insert({ projet_id: p.id, cle, prevu: quand.toISOString() }); return true; };
 const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut: "annule" }).eq("projet_id", p.id).eq("statut", "prevu").like("cle", motif);
 
 // ce que la page du client a le droit de connaître
 const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom").eq("projet_id", id).eq("genre", "jointe").order("cree")).data ?? [];
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return { fichiers: await joints(p.id),
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; await facturesDe(p); return { factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: await joints(p.id),
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
 
 async function confirmer(p: P, session: string) {
@@ -77,7 +92,9 @@ async function confirmer(p: P, session: string) {
     // le webhook Stripe s'appuie sur cette ligne pour annoncer chaque échéance suivante
     await sb.from("acompte").insert({ id: s.metadata?.acompte, devis: p.devis.num, dossier: "projet", structure: p.structure, nom: p.contact, email: p.email, particulier: false, total_ponctuel: total, montant: 0, mensuel: mens, suivi, engagement: fois, statut: "paye", paye_le: new Date().toISOString(), stripe_abonnement: abo, fin_engagement: fin });
   }
-  await noter(p, "acompte", "client", `Devis accepté, ${eur(paye)} réglés par carte${fois > 1 ? ` (première de ${fois} mensualités)` : ""}. Facture à faire dans Indy.${souci}`);
+  const fac = await emettre(p, fois > 1 ? "echeance" : p.marque === "fill" ? "commande" : "acompte", { payee_le: p.suivi.paye_le ?? new Date().toISOString(), montant: paye, n: 1, fois, mens: fois > 1 ? Math.floor(Number(p.devis.total) * 100 / fois) / 100 : 0, suffixe: fois > 1 ? "1" : "" }).catch((e) => { console.error("facture", e); return null; });
+  await noter(p, "acompte", "client", `Devis accepté, ${eur(paye)} réglés par carte${fois > 1 ? ` (première de ${fois} mensualités)` : ""}. ${fac ? ` Facture ${fac.num} jointe à sa confirmation.` : " Sa facture n'est pas partie : je réessaie."}${souci}`);
+  if (fac) await noter(p, "facture_a", "auto", `Facture ${fac.num} émise, ${eur(fac.montant)}, réglée par carte.`, {}, false);
   await prevoir(p, "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
   return true;
 }
@@ -89,7 +106,8 @@ const suiviActif = async (p: P, abo: string) => {
   // le webhook Stripe s'appuie sur cette ligne pour annoncer chaque échéance suivante
   const { error } = await sb.from("acompte").insert({ id: p.id, devis: p.devis.num, dossier: "projet", structure: p.structure, nom: p.contact, email: p.email, particulier: p.type_client === "particulier", total_ponctuel: 0, montant: 0, mensuel: 0, suivi: Number(p.devis.mensuel), engagement: null, statut: "paye", paye_le: new Date().toISOString(), stripe_abonnement: abo });
   if (error) console.error("acompte suivi", error.message);
-  await noter(p, "suivi_actif", "auto", `Suivi activé : ${eur(p.devis.mensuel)} par mois sur sa carte. Facture à faire dans Indy.`); await prevoir(p, "suivi");
+  const fs = await emettre(p, "suivi", { payee_le: new Date().toISOString(), suffixe: "1" }).catch((e) => { console.error("facture", e); return null; });
+  await noter(p, "suivi_actif", "auto", `Suivi activé : ${eur(p.devis.mensuel)} par mois sur sa carte.${fs ? ` Facture ${fs.num} jointe au mail.` : ""}`); await prevoir(p, "suivi");
 };
 const metaSuivi = (p: P) => ({ type: "acompte", acompte: p.id, projet: p.id, devis: String(p.devis.num ?? ""), dossier: "projet", engagement: "0" });
 async function activerSuivi(p: P) {
@@ -105,6 +123,17 @@ async function confirmerSuivi(p: P, session: string) {
   const s = await stripe().checkout.sessions.retrieve(session);
   if (s.status === "expired") return suivre(p, { session_suivi: null });
   if (s.payment_status === "paid" && s.subscription) await suiviActif(p, String(typeof s.subscription === "string" ? s.subscription : s.subscription.id));
+}
+
+// chaque prélèvement suivant (mensualité ou suivi), annoncé par le webhook Stripe : une facture réglée, envoyée au client
+async function prelevement(b: any) {
+  const { data: p } = await sb.from("projet").select("*").eq("id", String(b.projet ?? "")).maybeSingle(); if (!p) return { ok: false };
+  const M = Math.round(Number(b.montant) * 100) / 100, ref = net(b.facture, 80); if (!(M > 0) || !/^in_[A-Za-z0-9]+$/.test(ref)) return { ok: false };
+  const fois = Number(p.suivi?.accord?.fois ?? 0), mens = fois ? Math.floor(Number(p.devis.total) * 100 / fois) / 100 : 0, { data: deja } = await sb.from("facture_emise").select("cle").eq("projet_id", p.id).eq("quoi", "echeance"), n = (deja ?? []).filter((x: any) => !x.cle.endsWith(ref)).length + 1;
+  const f = await emettre(p, fois && n <= fois && M >= mens ? "echeance" : "suivi", { payee_le: new Date().toISOString(), montant: M, n, fois, mens, suffixe: ref });
+  if (!f || f.deja) return { ok: !!f };
+  await sb.from("projet_mail").insert({ projet_id: p.id, cle: "facture_mois", prevu: new Date().toISOString() });
+  await noter(p, "facture_mois", "auto", `Prélèvement de ${eur(M)} reçu, facture ${f.num} envoyée.`); return { ok: true, num: f.num };
 }
 
 async function page(req: Request, b: any) {
@@ -124,6 +153,11 @@ async function page(req: Request, b: any) {
   if (action === "pdf") {
     if (!f.has("devis")) return json({ erreur: "Ce devis n'est pas encore prêt." }, 409);
     try { return json(await pdfDe(p)); } catch (e) { console.error("pdf", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
+  }
+  if (action === "facture") {
+    const { data: x } = await sb.from("facture_emise").select("id").eq("id", /^[0-9a-f-]{36}$/.test(String(b.id ?? "")) ? b.id : crypto.randomUUID()).eq("projet_id", p.id).maybeSingle();
+    if (!x || p.type_client === "public" && !f.has("facture")) return json({ erreur: "Cette facture n'est pas disponible." }, 404);
+    try { return json(await pdfFacture(x.id)); } catch (e) { console.error("facture", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
   }
   if (action === "question") {
     const t = net(b.texte, 3000); if (t.length < 2) return json({ erreur: "Écrivez votre question." }, 400);
@@ -170,7 +204,9 @@ async function page(req: Request, b: any) {
     }
     await suivre(p, { accord: { ...accord, fichier: fichier?.name ?? null } });
     if (fichier) await envoyerSmtp({ sender: { name: "Studio ES", email: EWEN }, to: [{ email: EWEN }], replyTo: { email: p.email, name: p.structure ?? undefined }, subject: `${p.structure} : bon de commande reçu, devis ${p.devis.num}`, htmlContent: `<p>Bon de commande joint, déposé par ${nom}.</p>`, attachment: [fichier] });
-    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu. Facture d'acompte à envoyer avec le RIB.` : mode === "bon" ? `Bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
+    const fac = mode === "virement" ? await emettre(p, p.marque === "fill" ? "commande" : "acompte").catch((e) => { console.error("facture", e); return null; }) : null;
+    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu.${fac ? ` Facture ${fac.num} jointe à son mail.` : " Sa facture part dès que ton RIB est saisi."}` : mode === "bon" ? `Bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
+    if (fac) await noter(p, "facture_a", "auto", `Facture ${fac.num} émise, ${eur(fac.montant)}, avec ton RIB.`, {}, false);
     await prevoir(p, mode === "virement" ? "virement" : "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
     return rendre();
   }
@@ -256,9 +292,14 @@ async function tournee() {
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), demain = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), hier = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), heure = Number(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", timeZone: "Europe/Paris" }).slice(0, 2));
   for (const p of act ?? []) { const E = p.projet_evenement ?? [], a = (k: string) => E.find((x: any) => x.cle === k), age = (k: string) => (Date.now() - Date.parse(a(k)?.le ?? "")) / 36e5;
     if (a("demande") && !a("devis") && !a("rdv") && !a("echange") && !a("rappel_devis") && age("demande") > 36 && age("demande") < 240) await noter(p, "rappel_devis", "auto", "Réponse promise sous 48 heures : il reste moins de 12 heures.");
-    // la facture promise sous 24 heures après l'accord par virement ou le paiement par carte, puis le virement lui-même
-    const vir = p.suivi?.accord?.mode === "virement", d0 = vir ? "accord" : "acompte";
-    if (p.type_client !== "public" && a(d0) && !a("facture_a") && !a("livraison") && !a("rappel_facture_a") && age(d0) > 18 && age(d0) < 240) await noter(p, "rappel_facture_a", "auto", `Facture ${vir ? "d'acompte, avec le RIB," : ""} promise sous 24 heures : il reste moins de 6 heures.`.replace(/  +/g, " "));
+    // les factures partent seules : l'acompte dès l'accord, le solde à la livraison. Ici, celles qui n'ont pas pu partir (RIB absent, coupure).
+    const vir = p.suivi?.accord?.mode === "virement", pubc = p.type_client === "public", d0 = vir ? "accord" : "acompte";
+    if (!pubc && a(d0) && p.suivi?.accord && !a("facture_a") && age(d0) > .2 && age(d0) < 24 * 60 && (vir || p.suivi?.paye)) try { const n = Number(p.suivi.accord.fois ?? 0), paye = p.suivi?.paye && !vir ? { payee_le: p.suivi.paye_le ?? a(d0).le, montant: p.suivi.paye, n: 1, fois: n, mens: n > 1 ? Math.floor(Number(p.devis.total) * 100 / n) / 100 : 0, suffixe: n > 1 ? "1" : "" } : vir && a("acompte") ? { payee_le: a("acompte").le, moyen: "virement" } : {};
+      const fac = await emettre(p, n > 1 && !vir ? "echeance" : p.marque === "fill" ? "commande" : "acompte", paye); if (fac && await prevoirUne(p, "facture_a")) { await noter(p, "facture_a", "auto", `Facture ${fac.num} envoyée, ${eur(fac.montant)}.`); } } catch (e) { console.error("facture", e); }
+    if (a("livraison") && !a("facture") && !a("facture_prete") && age("livraison") < 24 * 60 && soldeDe(p) > 0 && (p.marque !== "fill" || Number(p.devis?.total)) && (pubc || a("acompte"))) try {
+      const fac = await emettre(p, pubc ? "total" : "solde");
+      if (fac && pubc) await noter(p, "facture_prete", "auto", `Facture ${fac.num} prête, ${eur(fac.montant)} : à déposer sur Chorus Pro. Le PDF est joint.`);
+      else if (fac && await prevoirUne(p, "facture", new Date(Date.parse(a("livraison").le) + 36e5))) await noter(p, "facture", "auto", `Facture de solde ${fac.num} émise, ${eur(fac.montant)}. Elle part une heure après la livraison.`); } catch (e) { console.error("facture", e); }
     if (vir && a("facture_a") && !a("acompte") && !a("retard_virement") && age("facture_a") > 15 * 24) await noter(p, "retard_virement", "auto", "Quinze jours sans virement depuis la facture d'acompte. Tu lui écris, ou tu libères la date ?");
     if (a("facture") && !a("regle") && !a("retard") && age("facture") > (p.type_client === "public" ? 31 : 16) * 24) await noter(p, "retard", "auto", "Facture arrivée à échéance sans règlement. On relance ?");
     if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès. Pense aux trois photos à lui envoyer le soir même.");
@@ -276,10 +317,14 @@ async function tournee() {
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
   }
+  // PDF pas encore fabriqués (un avoir demandé dans Hors-champ, une coupure)
+  const { data: np } = await sb.from("facture_emise").select("id").is("pdf", null).limit(10); for (const x of np ?? []) await pdfFacture(x.id).catch((e) => console.error("pdf facture", e));
   // 3. alertes à Ewen
   const { data: al } = await sb.from("projet_evenement").update({ alerte_le: new Date().toISOString() }).eq("alerte", true).is("alerte_le", null).select("*, projet(*)");
-  for (const e of (al ?? []).sort((x: any, y: any) => x.id - y.id)) { const m = alerteDe(e.projet, e);
-    const r = await envoyerSmtp({ sender: { name: e.projet.marque === "fill" ? "Hors-champ · Fill" : "Hors-champ", email: EWEN }, to: [{ email: EWEN }], ...(e.qui === "client" && e.projet.email ? { replyTo: { email: e.projet.email, name: e.projet.contact ?? undefined } } : {}), subject: m.objet, htmlContent: m.html });
+  for (const e of (al ?? []).sort((x: any, y: any) => x.id - y.id)) { const m = alerteDe(e.projet, e); let joint: any[] = [];
+    // sa copie de la facture, à ranger dans sa comptabilité
+    const nf = /\bFacture(?: de solde)? ((?:F-\d{4}|ESSAI)-\d+)/i.exec(e.texte)?.[1]; if (nf) try { const { data: x } = await sb.from("facture_emise").select("id").eq("num", nf).maybeSingle(); if (x) { const d = await pdfFacture(x.id); joint = [{ name: d.nom, content: d.contenu }]; } } catch (er) { console.error("copie facture", er); }
+    const r = await envoyerSmtp({ sender: { name: e.projet.marque === "fill" ? "Hors-champ · Fill" : "Hors-champ", email: EWEN }, to: [{ email: EWEN }], ...(e.qui === "client" && e.projet.email ? { replyTo: { email: e.projet.email, name: e.projet.contact ?? undefined } } : {}), subject: m.objet, htmlContent: m.html, ...(joint.length ? { attachment: joint } : {}) });
     if (r.ok) bilan.alertes++; else await sb.from("projet_evenement").update({ alerte_le: null }).eq("id", e.id); }
   // 4. mails aux clients
   const { data: mod } = await sb.from("projet_modele").select("cle, valide"), OK = new Set((mod ?? []).filter((x: any) => x.valide).map((x: any) => x.cle));
@@ -290,10 +335,14 @@ async function tournee() {
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
     if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
+    await facturesDe(p); if (m.cle === "virement" && !p.factures.length) p.sans_rib = true;
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
     let jointe: any[] = []; if (/^(confirme|virement)$/.test(m.cle) && p.suivi?.accord?.nom && p.suivi.accord.mode !== "bon") try { const d = await pdfDe(p); jointe = [{ name: d.nom, content: d.contenu }]; } catch (e) { console.error("devis joint", e); }
+    const Q: Record<string, string[]> = { virement: ["acompte", "commande"], confirme: p.suivi?.accord?.mode === "virement" ? [] : ["acompte", "commande", "echeance"], facture_a: ["acompte", "commande", "echeance"], facture: p.type_client === "public" ? [] : ["solde"], rappel_facture: ["solde", "total", "commande"], facture_mois: ["echeance", "suivi"], suivi: ["suivi"] };
+    const fj = [...p.factures].reverse().find((x: any) => (Q[m.cle] ?? []).includes(x.quoi)); if (fj) try { const d = await pdfFacture(fj.id); jointe.push({ name: d.nom, content: d.contenu }); } catch (e) { console.error("facture jointe", e); if (/^facture/.test(m.cle)) { await sb.from("projet_mail").update({ statut: "prevu" }).eq("id", m.id); continue; } }
     const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, subject: (p.essai ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
+      if (fj) await sb.from("facture_emise").update({ envoyee_le: new Date().toISOString() }).eq("id", fj.id);
       if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
       else if (def.auto || /relance/.test(m.cle)) await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
     else { const t = (await r.text()).slice(0, 200); await sb.from("projet_mail").update({ statut: "erreur", erreur: t }).eq("id", m.id); await noter(p, "erreur", "auto", `Un mail n'est pas parti (${def.n.toLowerCase()}).`, { message: t }); } }
@@ -312,9 +361,9 @@ Deno.serve(async (req) => {
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {
     if (u.searchParams.has("cal")) return await calcom(b);
-    if (b.action === "tournee") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (b.action === "tournee" || b.action === "prelevement") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
-      return json(await tournee()); }
+      return json(b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
     return await page(req, b);
   } catch (e) { console.error(e); return json({ erreur: "Le service ne répond pas pour le moment. Réessayez dans un instant." }, 500); }

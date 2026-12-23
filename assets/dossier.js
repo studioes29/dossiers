@@ -204,7 +204,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       '<ol class="etp rail" style="--n:3">' + etapesFin.map(function(x, n){ return '<li class="gd" style="--i:' + n + '"><i>' + (n + 1) + '</i><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></li>'; }).join("") + '</ol>' +
       '<footer class="pied2"><div class="sg">' + LOGO + '<span><b>Studio ES</b><span>Photographie et web, en Bretagne</span></span></div>' +
       '<nav aria-label="Sur studioes.fr"><a href="https://studioes.fr/metiers/photographie/">Photographie</a><a href="https://studioes.fr/metiers/sites-et-outils/">Sites et applications</a></nav>' +
-      '<div class="lg"><span class="lgl"><a href="https://studioes.fr">studioes.fr</a><a href="https://studioes.fr/conditions/">Mentions légales</a></span><span>Ewen Soupault, entrepreneur individuel · SIRET 834 922 486 00016 · TVA non applicable, art. 293 B du CGI</span></div></footer>', "pa fin");
+      '<div class="lg"><span class="lgl"><a href="https://studioes.fr">studioes.fr</a><a href="https://studioes.fr/conditions/">Mentions légales</a></span><span>Ewen Soupault, entrepreneur individuel · SIRET 834 922 486 00016 · TVA non applicable, ' + (new Date().getFullYear() >= 2027 ? 'art. L. 233-3 du CIBS' : 'art. 293 B du CGI') + '</span></div></footer>', "pa fin");
 
     document.getElementById("app").innerHTML = o.join("");
     ancres(document.getElementById("app"));
@@ -291,7 +291,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
       var libre = Math.round((T.mois - T.sv) * 100) / 100;
       if(libre) h += (T.once || T.n ? '<span class="plus">+ ' + eur(libre) + ' par mois' : '<b>' + eur(libre) + ' <small>/ mois</small></b><span>') + ', à partir d\'une date que l\'on fixe ensemble</span>';
       if(T.devis) h += '<span>' + (T.devis > 1 ? "Certains éléments sont" : "Un élément est") + ' chiffré' + (T.devis > 1 ? "s" : "") + ' après notre échange.</span>';
-      h += '<span>TVA non applicable, art. 293 B du CGI.</span></div><div class="nav2"><button type="button" class="btn line" data-a="refaire">Modifier</button>' + (T.lignes.length ? '<button type="button" class="btn" data-a="devis">Recevoir le devis</button>' : '') + '</div>';
+      h += '<span>TVA non applicable, ' + (new Date().getFullYear() >= 2027 ? 'art. L. 233-3 du CIBS' : 'art. 293 B du CGI') + '.</span></div><div class="nav2"><button type="button" class="btn line" data-a="refaire">Modifier</button>' + (T.lignes.length ? '<button type="button" class="btn" data-a="devis">Recevoir le devis</button>' : '') + '</div>';
       dejaN = -1; avance(1, "Votre offre"); stage.innerHTML = h; stage.classList.remove("neuf"); void stage.offsetWidth; stage.classList.add("neuf");
     }
     function champs(){ if(part) return [["rep","Nom et prénom", "", "name"],["adr","Adresse", "", "street-address"],["ville","Code postal et ville", "", "address-level2"],["mail","E-mail", "", "email"]];

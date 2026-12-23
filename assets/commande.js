@@ -62,7 +62,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     if((D.lignes || []).length){ h += '<table><thead><tr><th>Prestation</th><th class="n">Prix net</th></tr></thead><tbody>';
       D.lignes.forEach(function(l){ h += '<tr><td>' + esc(l.l) + (l.detail ? '<small>' + esc(l.detail) + '</small>' : "") + '</td><td class="n">' + eur(l.p) + (l.u ? ' ' + esc(l.u) : "") + '</td></tr>'; });
       var T = D.total || {}; if(T.ponctuel) h += '<tr class="tot"><td>Total des prestations ponctuelles</td><td class="n">' + eur(T.ponctuel) + '</td></tr>'; if(T.mensuel) h += '<tr class="tot"><td>Abonnement mensuel</td><td class="n">' + eur(T.mensuel) + ' par mois</td></tr>';
-      h += '</tbody></table><p class="aide">Montants nets. TVA non applicable, article 293 B du CGI.</p>'; }
+      h += '</tbody></table><p class="aide">Montants nets. TVA non applicable, ' + (new Date().getFullYear() >= 2027 ? 'art. L. 233-3 du CIBS' : 'art. 293 B du CGI') + '.</p>'; }
     if(articles().length){ h += '<div class="art">'; articles().forEach(function(a){ h += '<h3>' + esc(a.t) + '</h3><p>' + esc(a.texte).replace(/\n/g, "<br>") + '</p>'; }); h += '</div>'; }
     h += '<p class="aide">Les conditions générales ' + (fill ? "de service de Fill" : "de vente de Studio ES") + ' font partie de la commande : <a href="' + esc(D.cgv) + '" target="_blank" rel="noopener">' + esc(String(D.cgv || "").replace(/^https?:\/\//, "")) + '</a>' + (D.cgvVersion ? ", version du " + esc(D.cgvVersion) : "") + '.</p>';
     if(D.annexe) h += '<details class="annexe"><summary><b>' + esc(D.annexe.titre) + '</b></summary><pre>' + esc(D.annexe.texte) + '</pre></details>';
