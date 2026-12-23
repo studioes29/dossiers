@@ -24,7 +24,7 @@ const K={web:[.8,d=>`${im(d.i,d.v)}<div class="dt">${e(d.dt)}</div><div class="t
  gr:[1.42,d=>`<h5>${d.r==null?lg(d.h):e(d.h)}</h5><table>${d.x.map((x,i)=>`<tr${i===d.r?' class="f"':''}><td>${i===d.r?lg(x):e(x)}</td>${[62,44,70].slice(0,d.c||3).map((w,k)=>`<td><i style="width:${(w+i*17+k*9)%50+38}%"></i></td>`).join('')}</tr>`).join('')}</table>`],
  pho:[1.416,d=>`<img src="${I[d.i]}" alt="">${lg('',`left:${d.o[0]}%;top:${d.o[1]}%;width:${d.o[2]}%;height:${d.o[3]}%`)}`]};
 // supports ajoutés pour les autres communes ; un vrai document (pho) porte son rapport ra et, au besoin, la zone entourée o
-Object.assign(K,{app:[.56,d=>`<div class="ec"><b class="hr">${e(d.l)}</b><div class="bu"><div class="h"><i><img src="${I.logo}" alt=""></i><span>${e(L.compte)}<small>maintenant</small></span></div>${lg(d.t)}<small>${e(d.s)}</small>${d.i?im(d.i):ba(100,94,60)}</div></div>`],
+Object.assign(K,{app:[.56,d=>`<div class="ec"><b class="hr">${e(d.l)}</b><div class="bu"><div class="h"><i><img src="${I.logo}" alt=""></i><span>${e(L.compte)}<small>maintenant</small></span></div>${lg(d.t)}<small>${e(d.s)}</small>${d.i?im(d.i,d.v):ba(100,94,60)}</div></div>`],
  nl:[.76,d=>`<div class="te">${lo}<small>${e(d.l||'Newsletter')}</small></div>${d.i?im(d.i,d.v):''}<div class="m">${lg(d.t)}<small>${e(d.s)}</small>${ba(100,92,56)}</div>`],
  pan:[1.9,d=>`<div class="le">${lg(d.t)}<small>${e(d.s)}</small></div>`],
  sto:[.6,d=>`${im(d.i,d.v)}${tete({l:'Story'})}<div class="m">${lg(d.t)}<small>${e(d.s)}</small></div>`,'pub'],
