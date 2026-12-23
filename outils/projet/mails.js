@@ -8,15 +8,16 @@ const ech = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 export const eur = (n) => { n = Math.round((Number(n) || 0) * 100) / 100; const s = (n % 1 ? n.toFixed(2) : String(n)).replace(".", ","); return s.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") + "\u00a0€"; };
 export const jourFr = (d, an) => d ? new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(an ? { year: "numeric" } : {}), timeZone: "Europe/Paris" }).replace(/^1 /, "1er ") : "";
 const jourLong = (d) => d ? new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/ 1 /, " 1er ") : "";
-const STRUCT = /^(mairie|ville|commune|communauté|syndicat|office|association|salle|théâtre|théatre|centre|festival|société|sarl|sas|l'|la |le |les )/i;
+const STRUCT = /^(asso\b|hôtel|hotel|restaurant|crêperie|brasserie|bar |café|garage|atelier|boulangerie|camping|domaine|ferme|cabinet|studio|menuiserie|entreprise|ets|établissements|eurl|mjc|médiathèque|cinéma|comité|collège|lycée|école|club|maison|collectif|compagnie|cie |mairie|ville|commune|communauté|syndicat|office|association|salle|théâtre|théatre|centre|festival|société|sarl|sas|l'|la |le |les )/i;
 export const prenom = (P) => { const c = String(P.contact ?? "").trim(); return !c || STRUCT.test(c) || (P.structure === P.contact && c.split(/\s+/).length !== 2) ? "" : c.split(/\s+/)[0]; };
 export const OBJETS = { saison: "votre saison", photo: "votre reportage", site: "votre site", pret: "votre site", outil: "votre outil", audit: "l’audit de vos services", festival: "votre festival", fill: "votre communication", relais: "votre relais", unite: "votre demande", message: "votre projet" };
 export const objetDe = (P) => P.objet || OBJETS[P.proc] || "votre projet";
 // premier règlement : 30 % pour Studio ES ; le premier mois ou la commande entière pour Fill
 export const acompteDe = (P) => P.marque === "fill" ? Number(P.devis?.total ?? 0) + Number(P.devis?.mensuel ?? 0) : Math.round(Number(P.devis?.total ?? 0) * 30) / 100;
 // rien à solder quand les mensualités ou Fill sont déjà réglés par carte ; une collectivité règle le tout après la livraison
+const parMois = (P) => P.marque === "fill" && !Number(P.devis?.total) && Number(P.devis?.mensuel) > 0;
 export const soldeDe = (P) => { const pub = P.type_client === "public", t = Number(P.devis?.total ?? 0), m = Number(P.devis?.mensuel ?? 0); if (!pub && (P.marque === "fill" || P.suivi?.accord?.fois)) return 0; return Math.round((pub ? (P.marque === "fill" && !t ? m : t) : t - acompteDe(P)) * 100) / 100; };
-const lignesDevis = (P) => { const d = P.devis ?? {}, l = (d.lignes ?? []).map((x) => [ech(x.l), eur(x.p * (x.q || 1)) + (x.mois ? " par mois" : "")]); if ((d.lignes ?? []).filter((x) => !x.mois).length > 1) l.push(["Total", eur(d.total)]); return l; };
+const lignesDevis = (P) => { const d = P.devis ?? {}, l = (d.lignes ?? []).map((x) => [ech(x.l), (x.des ? "dès " : "") + eur(x.p * (x.q || 1)) + (x.mois ? " par mois" : "")]); if ((d.lignes ?? []).filter((x) => !x.mois).length > 1) l.push(["Total", ((d.lignes ?? []).some((x) => x.des && !x.mois) ? "dès " : "") + eur(d.total)]); return l; };
 const lien = (P, a) => `${PAGE}${a ? "?" + a : ""}#${P.jeton ?? "exemple"}`;
 const pub = (P) => P.type_client === "public";
 // le prix d’une commande : un total, un montant mensuel, ou les deux
@@ -40,7 +41,7 @@ const quandOu = (P) => [...(P.suivi?.date ? [["Quand", ech(maj(jourLong(P.suivi.
 // Studio ES écrit « je » ; Fill écrit « on ».
 export const MAILS = {
   accuse: { n: "Accusé de réception", auto: 1, f: (P) => { const L = lignesDevis(P), D = quandOu(P); return { objet: "Votre demande est bien arrivée", titre: "C’est bien reçu", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
-    texte: [F(P) ? "Merci pour votre message. On le lit attentivement et vous recevez une réponse écrite sous 48 heures ouvrées."
+    texte: [F(P) ? `Merci pour votre message. On le lit attentivement et vous recevez une réponse écrite sous 48 heures ouvrées.${L.length ? " Voici ce que vous avez choisi :" : ""}`
       : L.length ? `Merci pour votre message. ${D.length ? "Je regarde si la date est libre et je prépare" : "Je prépare"} votre devis détaillé, vous le recevez sous 48 heures. Voici ce que vous avez choisi :`
       : D.length ? "Merci pour votre message. Je regarde si la date est libre et je vous réponds sous 48 heures. Voici ce que j’ai noté :"
       : "Merci pour votre message. Je le lis moi-même et vous recevez une réponse sous 48 heures, avec un devis détaillé si votre projet s’y prête."],
@@ -58,7 +59,7 @@ export const MAILS = {
     texte: [`Je repense à votre projet : ${F(P) ? "la proposition" : "le devis"} pour ${ech(objetDe(P))} reste valable jusqu’${P.devis?.jusquau ? `au ${jourFr(P.devis.jusquau)}` : "au terme des 30 jours"}, et j’ai de quoi vous accueillir dans le calendrier d’ici là.`, "Si le moment n’est plus le bon, dites-moi simplement quand reprendre : je le note et je reviens vers vous à cette date."],
     bouton: { libelle: "Donner mon accord", lien: lien(P) }, fin: "Au plaisir de vous lire," }) },
   confirme: { n: "Commande ferme", auto: 1, f: (P) => { const suite = `Cette page vous suit du début à la fin : dates, versions à relire, fichiers. On commence par quelques questions, posées une seule fois.`; return pub(P) ? { objet: `Commande enregistrée : ${objetDe(P)}`, titre: "C’est parti", suite: ech(objetDe(P)),
-      texte: [`Merci pour votre confiance. Votre accord est bien arrivé et votre commande est enregistrée : ${F(P) ? "on s’y met" : "je m’y mets"}.`, "Rien à régler avant la livraison."], lignes: [["Devis", ech(num(P))], ["Montant", prixDe(P)], ...(P.engagement ? [["Engagement", ech(P.engagement)]] : []), ["Facture", "Chorus Pro, après livraison"]],
+      texte: [`Merci pour votre confiance. Votre accord est bien arrivé et votre commande est enregistrée : ${F(P) ? "on s’y met" : "je m’y mets"}.`, parMois(P) ? "Rien à régler aujourd’hui." : "Rien à régler avant la livraison."], lignes: [["Devis", ech(num(P))], ["Montant", prixDe(P)], ...(P.engagement ? [["Engagement", ech(P.engagement)]] : []), ["Facture", parMois(P) ? "Chorus Pro, à la fin de chaque mois" : "Chorus Pro, après livraison"]],
       bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite] }
     : { objet: `Votre commande est confirmée, devis n° ${num(P)}`, titre: "C’est parti", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
       texte: [`Merci pour votre confiance. Votre ${P.suivi?.accord?.fois || F(P) ? "premier règlement" : "acompte"} de ${eur(P.suivi?.paye ?? acompteDe(P))} est bien arrivé et votre commande est ferme : ${F(P) ? "on s’y met" : "je m’y mets"}. La facture vous parvient sous 24 heures.`], lignes: [["Projet", ech(maj(objetDe(P)))], ["Devis", ech(num(P))], ...(P.suivi?.accord?.fois ? [["Suite", `${P.suivi.accord.fois - 1} mensualités`]] : F(P) ? [] : [["Solde", `${eur(soldeDe(P))}, à la livraison`]])],
