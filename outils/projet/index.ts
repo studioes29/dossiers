@@ -31,8 +31,8 @@ const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut:
 // ce que la page du client a le droit de connaître
 const vue = (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return {
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|page_)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|retenu|soir_|page_)/.test(x as string)),
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -171,12 +171,15 @@ async function page(req: Request, b: any) {
     const r: Record<string, string> = {}; for (const [k, v] of Object.entries(b.reponses ?? {}).slice(0, 12)) { const t = net(v, 4000); if (t) r[net(k, 160)] = t; }
     if (!Object.keys(r).length) return json({ erreur: "Répondez à une question au moins." }, 400);
     await suivre(p, { cadrage: r }); await annuler(p, "rappel_cadrage%");
-    await noter(p, "cadrage", "client", f.has("cadrage") ? "Réponses de cadrage complétées." : "Réponses de cadrage reçues.", { message: Object.entries(r).map(([k, v]) => `${k} : ${v}`).join("\n") }); return rendre();
+    const { data: part } = await sb.rpc("projet_calendrier_auto", { p: p.id });
+    const suite = part ? ` Son calendrier part ${new Date(part).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ")}, sauf si tu le changes ou le retiens.` : "";
+    await noter(p, "cadrage", "client", (f.has("cadrage") ? "Réponses de cadrage complétées." : "Réponses de cadrage reçues.") + suite, { message: Object.entries(r).map(([k, v]) => `${k} : ${v}`).join("\n") }); return rendre();
   }
   if (action === "relire") {
     const V = [...(p.suivi?.versions ?? [])], i = V.findIndex((x: any) => x.id === b.version); if (i < 0 || i !== V.length - 1) return json({ erreur: "Une version plus récente est en ligne : rechargez la page." }, 409);
-    const ok = b.reponse === "ok", remarque = net(b.remarque, 6000); if (!ok && remarque.length < 3) return json({ erreur: "Écrivez ce qui doit changer." }, 400);
-    V[i] = { ...V[i], reponse: ok ? "ok" : "corriger", remarque, repondu_le: new Date().toISOString() }; await suivre(p, { versions: V }); await annuler(p, "rappel_version%");
+    const ok = b.reponse === "ok", brut = net(b.remarque, 6000), points = (ok || !Array.isArray(b.points) ? [] : b.points).slice(0, 40).map((q: any) => ({ i: Math.max(0, Math.min(99, Math.round(Number(q?.i) || 0))), x: Math.max(0, Math.min(100, Number(q?.x) || 0)), y: Math.max(0, Math.min(100, Number(q?.y) || 0)), t: net(q?.t, 600) })).filter((q: any) => q.t);
+    const pages = (V[i].imgs ?? []).length > 1, remarque = [...points.map((q: any, n: number) => `${n + 1}. ${pages ? `Page ${q.i + 1} : ` : ""}${q.t}`), brut].filter(Boolean).join("\n"); if (!ok && remarque.length < 3) return json({ erreur: (V[i].imgs ?? []).length || V[i].img ? "Touchez l'image là où quelque chose doit changer, ou écrivez une remarque." : "Écrivez ce qui doit changer." }, 400);
+    V[i] = { ...V[i], reponse: ok ? "ok" : "corriger", remarque, ...(points.length ? { points } : {}), repondu_le: new Date().toISOString() }; await suivre(p, { versions: V }); await annuler(p, "rappel_version%");
     await noter(p, ok ? (V[i].etape ? V[i].etape + "_ok" : "version_ok") : "corrections", "client", ok ? `« ${V[i].t} » : d'accord.` : `« ${V[i].t} » : corrections demandées.`, remarque ? { message: remarque } : {}); return rendre();
   }
   return json({ erreur: "Action inconnue" }, 400);
@@ -217,16 +220,21 @@ async function tournee() {
   for (const p of ss ?? []) try { await confirmerSuivi(p, p.suivi.session_suivi); } catch (e) { console.error("rattrapage suivi", e); }
   // 2. ce qu'Ewen ne doit pas laisser passer (une fois par fiche)
   const { data: act } = await sb.from("projet").select("*, projet_evenement(cle, le)").eq("statut", "actif").limit(400);
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), demain = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), demain = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), hier = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), heure = Number(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", timeZone: "Europe/Paris" }).slice(0, 2));
   for (const p of act ?? []) { const E = p.projet_evenement ?? [], a = (k: string) => E.find((x: any) => x.cle === k), age = (k: string) => (Date.now() - Date.parse(a(k)?.le ?? "")) / 36e5;
     if (a("demande") && !a("devis") && !a("rdv") && !a("echange") && !a("rappel_devis") && age("demande") > 36 && age("demande") < 240) await noter(p, "rappel_devis", "auto", "Réponse promise sous 48 heures : il reste moins de 12 heures.");
     if (a("facture") && !a("regle") && !a("retard") && age("facture") > (p.type_client === "public" ? 31 : 16) * 24) await noter(p, "retard", "auto", "Facture arrivée à échéance sans règlement. On relance ?");
-    if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès.");
+    if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès. Pense aux trois photos à lui envoyer le soir même.");
     if (a("livraison") && suiviDe(p) && !p.suivi?.suivi_abo && !a("suivi_actif") && !a("suivi_facture") && !a("suivi_echec")) {
       const mode = suiviDe(p);
       if (mode === "facture") await noter(p, "suivi_facture", "auto", `En ligne : le suivi, ${eur(p.devis.mensuel)} par mois, est à facturer sur Chorus Pro.`);
       else if (mode === "carte" && p.suivi?.carte) try { await activerSuivi(p); } catch (e) { console.error("suivi", e); await suivre(p, { carte: null });
         await noter(p, "suivi_echec", "auto", "Le premier prélèvement du suivi n'est pas passé : un lien pour l'activer lui est envoyé.", { message: net((e as Error)?.message ?? e, 200) }); await prevoir(p, "suivi_lien"); }
+    }
+    // trois photos le soir même : Ewen est prévenu à 21 h, puis le lendemain matin s'il a oublié
+    if (p.proc === "photo" && p.suivi?.date && (a("accord") || a("acompte")) && !a("soir") && !a("livraison")) {
+      if (p.suivi.date === auj && heure >= 21 && !a("soir_rappel")) await noter(p, "soir_rappel", "auto", "Trois photos à déposer ce soir : choisis-les dans sa fiche, le mail est prêt.");
+      if (p.suivi.date === hier && heure >= 9 && !a("soir_relance")) await noter(p, "soir_relance", "auto", "Les trois photos d'hier soir ne sont pas parties. Elles l'aident à publier ce matin.");
     }
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
@@ -243,16 +251,25 @@ async function tournee() {
     if (def.auto && !OK.has(m.cle)) { bilan.attente++; continue; }
     const { data: pris } = await sb.from("projet_mail").update({ statut: "envoi" }).eq("id", m.id).eq("statut", "prevu").select("id").maybeSingle(); if (!pris) continue;
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
+    // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
+    if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
     const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, subject: (p.essai ? "[Essai] " : "") + c.objet, htmlContent: c.html });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
-      if (def.auto || /relance/.test(m.cle)) await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
+      if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
+      else if (def.auto || /relance/.test(m.cle)) await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
     else { const t = (await r.text()).slice(0, 200); await sb.from("projet_mail").update({ statut: "erreur", erreur: t }).eq("id", m.id); await noter(p, "erreur", "auto", `Un mail n'est pas parti (${def.n.toLowerCase()}).`, { message: t }); } }
   return bilan;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
+    const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
+    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets").eq("id", i).in("genre", ["version", "soir"]).maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    const o = String(x.octets).slice(2), u8 = new Uint8Array(o.length / 2); for (let n = 0; n < u8.length; n++) u8[n] = parseInt(o.substr(n * 2, 2), 16);
+    return new Response(u8, { headers: { "Content-Type": /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(x.mime) ? x.mime : "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "cross-origin", "X-Robots-Tag": "noindex", ...(tele ? { "Content-Disposition": `attachment; filename="${String(x.nom).normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "-")}"` } : {}) } });
+  }
   if (req.method !== "POST") return json({ erreur: "Méthode" }, 405);
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {

@@ -103,6 +103,8 @@
       x.appendChild(h("div", {c:"pj-a", role:"img", "aria-label":fin ? "Terminé" : "Étape " + (cur + 1) + " sur " + J.length + " : " + J[cur].t}, J.map(function(j, n){ return h("i", {c:j.f ? "f" : n === cur ? "c" : null}); })));
       x.appendChild(h("p", {c:"pj-e"}, h("b", null, fin ? "Tout est livré" : J[cur].t), h("span", null, fin ? "" : (cur + 1) + " sur " + J.length)));
       var y = feuille("pj-n");
+      if((s.soir || []).length && !(E.livraison || s.livraison)){ var zs = feuille("pj-2e"); zs.id = "soir"; titre(zs, "Trois photos", "prêtes à publier"); racine.insertBefore(zs, y);
+        s.soir.forEach(function(u, n){ zs.appendChild(h("a", {c:"pj-im", href:u + "&t=1", "aria-label":"Télécharger la photo " + (n + 1)}, h("img", {src:u, alt:"Photo " + (n + 1) + " de la soirée"}))); }); zs.appendChild(h("p", {c:"pj-m"}, "Touchez une photo pour la télécharger. Crédit : Studio ES. La sélection complète arrive sous trois jours.")); }
       if(relire) relecture(y); else if(!E.cadrage) cadrage(y);
       else if(E.livraison || s.livraison){ titre(y, "À vous", "tout est là"); if(s.livraison && s.livraison.lien) y.appendChild(h("a", {c:"pj-b", href:s.livraison.lien, target:"_blank", rel:"noopener"}, h("span", null, D.proc === "site" || D.proc === "pret" ? "Voir mon site" : D.proc === "photo" ? "Télécharger les photos" : D.proc === "outil" ? "Ouvrir mon outil" : "Ouvrir mes fichiers"), fl())); else y.appendChild(h("p", null, "Vos fichiers vous ont été envoyés par mail.")); }
       else { titre(y, "Rien à faire", "nous avançons"); y.appendChild(h("p", null, der && der.reponse === "corriger" ? "Vos corrections sont notées. La nouvelle version arrive ici, avec un mail." : der && der.reponse === "ok" ? "Votre accord est noté. La suite arrive ici, avec un mail." : "Vos réponses sont reçues. La prochaine étape apparaît ici, et un mail vous prévient.")); }
@@ -138,13 +140,15 @@
     }
     function relecture(y){
       titre(y, "À relire", der.t); if(der.note) y.appendChild(h("p", null, der.note));
-      if(der.img) y.appendChild(h(der.lien ? "a" : "span", {c:"pj-im", href:der.lien || null, target:"_blank", rel:"noopener"}, h("img", {src:der.img, alt:der.t})));
+      var IM = der.imgs && der.imgs.length ? der.imgs : der.img ? [der.img] : [], pt = IM.length && G.Pointer ? G.Pointer(function(){ garder(); }) : null, clef = "pj-v-" + der.id;
+      IM.forEach(function(u, n){ var im = h("img", {src:u, alt:der.t + (IM.length > 1 ? ", page " + (n + 1) : ""), loading:n ? "lazy" : null}), b = h("div", {c:"pj-im"}, im); y.appendChild(b); if(pt) pt.image(im, IM.length > 1 ? "page " + (n + 1) : ""); });
       if(der.lien) y.appendChild(h("a", {c:"pj-b cl", href:der.lien, target:"_blank", rel:"noopener"}, h("span", null, "Ouvrir la version"), fl()));
-      var f = h("form", {novalidate:true}), z = h("div", {hidden:true}, champ("remarque", "Ce qui doit changer", "Page 4, la date est le 12 et non le 11…", "", {long:1})), er = h("p", {c:"pj-er", role:"alert", hidden:true});
+      var f = h("form", {novalidate:true}), z = h("div", {hidden:true}, champ("remarque", pt ? "Une remarque sur l'ensemble" : "Ce qui doit changer", pt ? "Facultatif" : "Page 4, la date est le 12 et non le 11…", "", {long:1})), mode = h("p", {c:"pj-pt", hidden:true}, h("b", null, "Touchez l'image"), " là où quelque chose doit changer, puis écrivez quoi."), er = h("p", {c:"pj-er", role:"alert", hidden:true});
       var oui = h("button", {c:"pj-b", type:"button"}, h("span", null, "D'accord"), ok()), non = h("button", {c:"pj-b cl", type:"button"}, h("span", null, "À corriger"), fl());
-      var rep = function(b, r){ envoyer(f, b, {action:"relire", version:der.id, reponse:r, remarque:f.elements.remarque.value}, function(d){ rendre(racine, d, api); scrollTo(0, 0); }); };
-      oui.addEventListener("click", function(){ rep(oui, "ok"); }); non.addEventListener("click", function(){ if(z.hidden){ z.hidden = false; oui.hidden = true; non.firstChild.textContent = "Envoyer mes corrections"; f.elements.remarque.focus(); } else rep(non, "corriger"); });
-      f.appendChild(z); f.appendChild(er); f.appendChild(oui); f.appendChild(non); f.addEventListener("submit", function(e){ e.preventDefault(); });
+      var garder = function(){ if(!pt || !api) return; try{ localStorage.setItem(clef, JSON.stringify({p:pt.points(), r:f.elements.remarque.value})); }catch(e){} }; if(pt) y.insertBefore(mode, y.querySelector(".pj-im"));
+      var rep = function(b, r){ envoyer(f, b, {action:"relire", version:der.id, reponse:r, remarque:f.elements.remarque.value, points:pt && r !== "ok" ? pt.points() : undefined}, function(d){ rendre(racine, d, api); scrollTo(0, 0); }); };
+      oui.addEventListener("click", function(){ rep(oui, "ok"); }); non.addEventListener("click", function(){ if(z.hidden){ z.hidden = false; oui.hidden = true; non.firstChild.textContent = "Envoyer mes corrections"; if(pt){ var v = {}; mode.hidden = false; pt.actif(true); if(api) try{ v = JSON.parse(localStorage.getItem(clef) || "{}"); }catch(e){} f.elements.remarque.value = v.r || ""; pt.remettre(v.p); mode.scrollIntoView({block:"start", behavior:"smooth"}); } else f.elements.remarque.focus(); } else rep(non, "corriger"); });
+      f.addEventListener("input", garder); f.appendChild(z); f.appendChild(er); f.appendChild(oui); f.appendChild(non); f.addEventListener("submit", function(e){ e.preventDefault(); });
       y.appendChild(f); y.appendChild(h("p", {c:"pj-m"}, /bon à tirer/i.test(der.t) ? "Votre accord lance l'impression. Après, une correction se paie chez l'imprimeur." : "Deux allers-retours de corrections sont compris. Quelqu'un d'autre doit relire ? Le lien de cette page suffit."));
     }
     function question(){
