@@ -1,9 +1,9 @@
 /* Corriger sur l'image, en grand : on touche un endroit, on écrit ce qui doit changer, tout reste visible et modifiable.
    Un seul fichier pour Hors-champ, l'Espace Fill, la relecture par lien et la page projet. Source : fill/espace/relecture/reperes.js
    (copie dans dossiers/assets). Styles : reperes.css, à côté.
-   var g = Reperes({images:[{nom, src, mini}], points:[], mots:{}, change, fin, lecture, racine});
+   var g = Reperes({images:[{nom, src, mini}], points:[], mots:{}, change, fin, lecture, racine});   racine : élément, ou fonction qui le rend
    src et mini : une adresse, ou une fonction qui rend une promesse d'adresse. Point : {i, x, y, t, apercu} (x et y en pourcentage).
-   g.ouvrir(i, point, corriger) ; g.liste() -> élément tenu à jour ; g.points() ; g.texte() ; g.peindre() */
+   g.ouvrir(i, point, corriger) ; g.liste(filtre) -> élément tenu à jour ; g.points() ; g.texte() ; g.peindre() */
 (function(W){
   "use strict";
   var VOUS = {corriger:"Corriger sur l’image", aide:"Touchez l’endroit à changer.", encore:"Touchez un autre endroit pour en ajouter.", ecrire:"Ce qui doit changer ici", garder:"Garder", retirer:"Retirer", annuler:"Annuler", finir:"Terminer", un:"correction", des:"corrections", ferme:"Fermer", deplacer:"Pour déplacer un repère, faites-le glisser."};
@@ -15,15 +15,14 @@
   function borne(v){ return Math.max(0, Math.min(100, Math.round(v * 10) / 10)); }
   W.Reperes = function(o){
     var I = o.images || [], P = o.points || [], M = Object.assign({}, VOUS, o.mots), lect = !!o.lecture, D = null, V = [], cur = -1, sel = null, neuf = false, corr = false, S, E, B, T1, T2, prec, suiv, listes = [];
-    P.forEach(function(q){ if(q.i == null || !I[q.i]) q.i = I.map(function(a){ return a.nom; }).indexOf(q.apercu); });
     function nomDe(k){ return I[k] ? I[k].nom || (I.length > 1 ? "Image " + (k + 1) : "") : ""; }
-    function ranger(){ P.forEach(function(q, n){ if(q.o == null) q.o = n; }); P.sort(function(a, b){ return a.i - b.i || a.o - b.o; }); }
+    function ranger(){ P.forEach(function(q, n){ if(q.o == null) q.o = n; if(q.i == null || !I[q.i]) q.i = I.map(function(a){ return a.nom; }).indexOf(q.apercu); }); P.sort(function(a, b){ return a.i - b.i || a.o - b.o; }); }
     function dire(){ if(o.change) o.change(P); }
     function pluriel(n){ return n + "\u00a0" + (n > 1 ? M.des : M.un); }
     function peindre(){ ranger(); listes = listes.filter(function(l){ if(l._vu && !l.isConnected) return false; if(l.isConnected) l._vu = true; remplir(l); return true; }); if(D){ pins(); pied(); } }
 
     /* la liste : un morceau de l'image, ce qui est écrit, et le geste pour revenir dessus */
-    function remplir(l){ l.textContent = ""; P.forEach(function(q, n){ if(!q.t || q === sel) return;
+    function remplir(l){ ranger(); l.textContent = ""; P.forEach(function(q, n){ if(!q.t || q === sel || l._f && !l._f(q)) return;
       var c = el("span", "rx-v", {"aria-hidden":"true"}), m = el("b", "", null, String(n + 1)), a = I[q.i]; c.appendChild(m); m.style.left = q.x + "%"; m.style.top = q.y + "%";
       if(a){ var f = function(s){ return adresse(s).then(function(u){ c.style.backgroundImage = 'url("' + u + '")'; c.style.backgroundPosition = q.x + "% " + q.y + "%"; }); }; f(a.mini || a.src).catch(function(){ if(a.mini) f(a.src).catch(function(){}); }); }
       var b = el("button", "rx-o", {type:"button", "aria-label":(lect ? "Voir" : "Modifier") + " la remarque " + (n + 1) + " : " + q.t}, c, el("span", "rx-tx", null, nomDe(q.i) ? el("small", "", null, nomDe(q.i)) : null, el("span", "", null, q.t || "…"))), li = el("li", q === sel ? "vif" : "", null, b);
@@ -89,18 +88,18 @@
     var obs = null, retour = null;
     var g = {
       ouvrir:function(k, q, c){ if(D){ if(sel && sel !== q) fermerE(); aller(k); if(q && !lect) editer(q); else if(q) montrerQ(q); return; }
-        retour = (o.racine && o.racine.getRootNode().activeElement) || document.activeElement; corr = !lect && !!(c || P.length); T1 = el("b"); T2 = el("small"); E = el("div", "rx-e"); E.hidden = true; S = el("div", "rx-s"); B = el("div", "rx-p"); var x = el("button", "rx-f", {type:"button", "aria-label":M.ferme}, trait(CROIX)); x.addEventListener("click", fermer);
+        var hote = typeof o.racine === "function" ? o.racine() : o.racine; retour = (hote && hote.getRootNode().activeElement) || document.activeElement; corr = !lect && !!(c || P.length); T1 = el("b"); T2 = el("small"); E = el("div", "rx-e"); E.hidden = true; S = el("div", "rx-s"); B = el("div", "rx-p"); var x = el("button", "rx-f", {type:"button", "aria-label":M.ferme}, trait(CROIX)); x.addEventListener("click", fermer);
         prec = el("button", "rx-n", {type:"button", "aria-label":"Image précédente"}, trait(AVANT)); suiv = el("button", "rx-n", {type:"button", "aria-label":"Image suivante"}, trait(SUITE)); prec.addEventListener("click", function(){ if(sel) fermerE(); aller(cur - 1, true); }); suiv.addEventListener("click", function(){ if(sel) fermerE(); aller(cur + 1, true); });
         D = el("dialog", "rx" + (corr ? " corr" : "") + (lect ? " lect" : "") + (I.length > 1 ? "" : " seul"), {"aria-label":o.titre || M.corriger}, el("div", "rx-h", null, el("span", "rx-t", null, T1, T2), el("span", "rx-g", null, prec, suiv, x)), E, S, B);
         V = I.map(function(a, n){ var v = image(n); S.appendChild(v.b); return v; }); S.addEventListener("scroll", function(){ if(!sel) suivre(); }, {passive:true});
         D.addEventListener("cancel", function(e){ e.preventDefault(); e.stopPropagation(); if(sel) fermerE(); else fermer(); }); D.addEventListener("close", function(e){ e.stopPropagation(); fermer(); });
         D.addEventListener("keydown", function(e){ e.stopPropagation(); if(e.target.tagName === "TEXTAREA") return; if(e.key === "ArrowRight") aller(Math.min(I.length - 1, cur + 1), true); if(e.key === "ArrowLeft") aller(Math.max(0, cur - 1), true); });
-        (o.racine || document.body).appendChild(D); if(D.showModal) D.showModal(); else D.setAttribute("open", ""); 
+        (hote || document.body).appendChild(D); if(D.showModal) D.showModal(); else D.setAttribute("open", ""); 
         if(W.ResizeObserver){ obs = new ResizeObserver(function(){ V.forEach(function(v){ v.caler(); }); if(D && cur >= 0){ S.scrollLeft = V[cur].b.offsetLeft - S.offsetLeft; if(sel) viser(sel); } }); obs.observe(S); }
         pins(); pied(); aller(k || 0); if(q && !lect) editer(q); else if(q) montrerQ(q); else if(!lect) V[k || 0].b.focus({preventScroll:true}); },
-      liste:function(){ var l = el("ol", "rx-l"); listes.push(l); remplir(l); return l; },
+      liste:function(f){ var l = el("ol", "rx-l"); l._f = f; listes.push(l); remplir(l); return l; },
       points:function(){ ranger(); return P.filter(function(q){ return (q.t || "").trim(); }).map(function(q){ return {i:q.i, apercu:q.apercu || nomDe(q.i), x:q.x, y:q.y, t:q.t.trim()}; }); },
-      texte:function(){ return g.points().map(function(q, n){ return (n + 1) + ". " + [q.apercu, q.i >= 0 ? ou(q.x, q.y) : ""].filter(Boolean).join(", ") + " : " + q.t; }).join("\n"); },
+      texte:function(f){ return g.points().filter(function(q){ return !f || f(q); }).map(function(q, n){ return (n + 1) + ". " + [q.apercu, q.i >= 0 ? ou(q.x, q.y) : ""].filter(Boolean).join(", ") + " : " + q.t; }).join("\n"); },
       vider:function(){ P.length = 0; dire(); peindre(); }, peindre:peindre, fermer:fermer
     }; return g; };
 })(window);

@@ -40,5 +40,5 @@
 @media (prefers-reduced-motion:reduce){.pj *{transition:none!important}}
 
 /* corriger en touchant l'image */
-.pj .pj-pt{margin:18px 0 0;padding:14px 18px;border-radius:16px;background:#F1EBDF;color:#141414;scroll-margin-top:16px}.pj .pj-pt[hidden]{display:none}.pj-im+.pj-im{margin-top:14px}
-.pj .pj-im{overflow:visible}.pj .pj-im img{border-radius:18px}.pj .pt-l{margin:14px 0 0;padding:0}
+.pj-im+.pj-im{margin-top:14px}
+.pj .pj-im{overflow:visible}.pj .pj-im img{border-radius:18px}.pj-im img{cursor:zoom-in}.pj .rx-l{margin:12px 0 0}.rx,.rx-l{--rx-d:"Bricolage Grotesque",sans-serif;--rx-f:"Inter Tight",sans-serif;--rx-l:#b9a6f5}.pj .rx-l{--rx-li:rgba(247,244,236,.1)}
