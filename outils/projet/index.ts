@@ -55,6 +55,8 @@ const emettre = async (p: P, quoi: string, o: Record<string, unknown> = {}) => {
   if (error) throw new Error(error.message);
   if (data?.manque) { p.sans_rib = data.manque === "rib"; if (p.sans_rib && !(await faits(p.id)).has("rappel_rib")) await noter(p, "rappel_rib", "auto", "Sa facture attend ton RIB : saisis-le dans Hors-champ, « Mes factures », elle part aussitôt."); return null; }
   await pdfFacture(data.id).catch((e) => console.error("pdf facture", e)); await facturesDe(p); return data; };
+// une facture ne part ni la nuit ni tard le soir : entre 20 h et 8 h, elle attend 8 heures
+const jourOuvert = (d: Date, essai?: boolean) => { if (essai) return d; for (let n = 0; n < 60; n++) { const h = Number(new Date(d.getTime() + n * 9e5).toLocaleTimeString("fr-FR", { hour: "2-digit", timeZone: "Europe/Paris" }).slice(0, 2)); if (h >= 8 && h < 20) return n ? new Date(d.getTime() + n * 9e5) : d; } return d; };
 const prevoirUne = async (p: P, cle: string, quand = new Date()) => { const { count } = await sb.from("projet_mail").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", cle).neq("statut", "annule"); if (count) return false; await sb.from("projet_mail").insert({ projet_id: p.id, cle, prevu: quand.toISOString() }); return true; };
 const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut: "annule" }).eq("projet_id", p.id).eq("statut", "prevu").like("cle", motif);
 
@@ -337,7 +339,7 @@ async function tournee() {
     if (a("livraison") && !a("facture") && !a("facture_prete") && age("livraison") < 24 * 60 && soldeDe(p) > 0 && (p.marque !== "fill" || Number(p.devis?.total)) && (pubc || a("acompte"))) try {
       const fac = await emettre(p, pubc ? "total" : "solde");
       if (fac && pubc) await noter(p, "facture_prete", "auto", `Facture ${fac.num} prête, ${eur(fac.montant)} : à déposer sur Chorus Pro. Le PDF est joint.`);
-      else if (fac && await prevoirUne(p, "facture", new Date(Date.parse(a("livraison").le) + 36e5))) await noter(p, "facture", "auto", `Facture de solde ${fac.num} émise, ${eur(fac.montant)}. Elle part une heure après la livraison.`); } catch (e) { console.error("facture", e); }
+      else if (fac && await prevoirUne(p, "facture", jourOuvert(new Date(Date.parse(a("livraison").le) + 36e5), p.essai))) await noter(p, "facture", "auto", `Facture de solde ${fac.num} émise, ${eur(fac.montant)}. ${jourOuvert(new Date(), p.essai).getTime() > Date.now() + 36e5 ? "Elle part demain matin." : "Elle part une heure après la livraison."}`); } catch (e) { console.error("facture", e); }
     if (vir && a("facture_a") && !a("acompte") && !a("retard_virement") && age("facture_a") > 15 * 24) await noter(p, "retard_virement", "auto", "Quinze jours sans virement depuis la facture d'acompte. Tu lui écris, ou tu libères la date ?");
     if (a("facture") && !a("regle") && !a("retard") && age("facture") > (p.type_client === "public" ? 31 : 16) * 24) await noter(p, "retard", "auto", "Facture arrivée à échéance sans règlement. On relance ?");
     if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès. Pense aux trois photos à lui envoyer le soir même.");
