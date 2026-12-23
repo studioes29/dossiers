@@ -4,8 +4,10 @@
   python3 outils/creation.py deposer <id de la création> <manifeste.json>     chiffre les fichiers dans c/<dossier>/ et écrit /tmp/creation-<id>.sql
   python3 outils/creation.py reprendre <dossier> <cle> <dossier de sortie>     déchiffre un dépôt antérieur (sources comprises)
 
-Manifeste : {"idee": "...", "mot": "...", "manque": [...], "fichiers": [{"chemin": "/abs/affiche.pdf", "role": "livrable|apercu|source",
+Manifeste : {"idee": "...", "mot": "...", "manque": [...], "fichiers": [{"chemin": "/abs/affiche.pdf", "role": "livrable|apercu|source|site",
 "nom": "affiche-forum.pdf", "type": "affiche|post|pdf|web|email|visuel|video", "livrable": "affiche-1", "libelle": "Affiche", "legende": "...", "contenu": {...}}]}
+Le site d'un client (projet de Studio ES) : une seule page HTML autonome, images et polices comprises, en rôle « site ». Elle est rangée à une adresse
+privée de studioes.fr, la même d'une version à l'autre ; les captures d'écran vont en « apercu ».
 Un livrable de texte seul n'a pas de « chemin ». Après « deposer » : commit, push, puis remplacer <SHA> dans le fichier SQL et l'exécuter.
 """
 import base64, json, os, secrets, sys
@@ -15,7 +17,7 @@ def deposer(i, man):
     m = json.load(open(man)); cle = secrets.token_bytes(32); d = i[:8] + '-' + secrets.token_hex(8); os.makedirs(f'{R}/c/{d}'); F = []; total = 0
     for n, f in enumerate(m['fichiers']):
         f = dict(f); p = f.pop('chemin', None)
-        assert f.get('role') in ('livrable', 'apercu', 'source'), f"rôle manquant : {f.get('nom')}"
+        assert f.get('role') in ('livrable', 'apercu', 'source', 'site'), f"rôle manquant : {f.get('nom')}"
         if f['role'] == 'livrable': assert f.get('livrable') and f.get('libelle') and f.get('type'), f"livrable, libelle et type obligatoires : {f.get('nom')}"
         if p:
             o = open(p, 'rb').read(); total += len(o); assert len(o) < 30e6, f'{p} dépasse 30 Mo'
