@@ -57,7 +57,8 @@ var pend=function(h){return'<div class="fe"><i class="pc" aria-hidden="true"></i
 var pied='<footer class="pd pas"><div class="w"><span>Fill, un service de Studio ES, en Bretagne</span><span>'+TVA+".</span>"+(D.exemple?"<span>Exemple fictif : rien n’est envoyé.</span>":"")+"</div></footer>";
 
 /* les feuilles pendent d'une corde tendue, penchées d'un rien, une fois à gauche, une fois à droite */
-function pendre(){document.querySelectorAll(".fe").forEach(function(f,i){f.style.transform="rotate("+(innerWidth<1200?(i?0:-.4):i%2?.35:-.45)+"deg)"})}
+function ranger(){var et=app.querySelectorAll(".et"),fe=app.querySelectorAll(".et .fe"),g=innerWidth>=1200;if(fe.length<2||g===(et.length===1))return;if(g){et[0].querySelector(".fx").appendChild(fe[1]);et[1].remove()}else{var n=et[0].cloneNode(true),x=n.querySelector(".fx");x.innerHTML="";et[0].after(n);x.appendChild(fe[1])}}
+function pendre(){ranger();document.querySelectorAll(".fe").forEach(function(f,i){f.style.transform="rotate("+(innerWidth<1200?(i?0:-.4):i%2?.35:-.45)+"deg)"})}
 var att;addEventListener("resize",function(){clearTimeout(att);att=setTimeout(pendre,60)});
 document.addEventListener("keydown",function(e){if(e.key==="Tab")document.documentElement.classList.add("kb")});document.addEventListener("pointerdown",function(){document.documentElement.classList.remove("kb")});
 function corde(l){return innerWidth>=1200||l.length<2?'<div class="et"><div class="cd" aria-hidden="true"></div><div class="fx sc0">'+l.map(pend).join("")+"</div></div>":l.map(function(x){return'<div class="et"><div class="cd" aria-hidden="true"></div><div class="fx">'+pend(x)+"</div></div>"}).join("")}
