@@ -1,16 +1,38 @@
 # Dossiers Fill
 
-Modèle : `_modele-fill/index.html` (à copier tel quel dans `<slug>/index.html`), puis `<slug>/data.json`.
-Rendu : `assets/fill-dossier.js` et `.css`. Prix et unités lus sur https://fill.studioes.fr/assets/offre.js ; le repli intégré porte l'offre du 13 novembre 2026 : Essentiel 490 € par mois (15 unités), Régulier 990 € (35), Soutenu 1 890 € (75), unité à 39 €, Relais 690 € par semaine ou 2 490 € par mois. Les prix s'affichent « € par mois », avec « TVA non applicable, art. 293 B du CGI ».
-Exemples fictifs : `exemple-fill/` (abonnement, avec `commande/`), `exemple-fill-relais/` (commune qui recrute).
+Présentation validée le 23 décembre 2026, la seule pour un NOUVEAU dossier, à l'année comme pour un Relais : `_modele-fill/index.html` (à copier tel quel), rendu par `assets/fill3.js` et `.css`. Exemples complets : `exemple-fill/` (entreprise, à l'année), `exemple-fill-relais/` (commune qui recrute). Les dossiers déjà envoyés gardent leur ancienne page (`assets/fill-dossier.js`) : ne pas les convertir ni les modifier sans demande. Prix et unités lus sur https://fill.studioes.fr/assets/offre.js.
+
+## Fabriquer un dossier
+
+1. Hors du dépôt, `/tmp/<slug>/` avec `dossier.json` et `pieces/*.html`, une page par pièce (body de 1080 × 1350 pour une publication, 1080 × 1920 pour une story, 1000 × 1414 pour une affiche, 780 × 1500 pour une lettre).
+2. `python3 outils/fill.py pieces /tmp/<slug>` rend les images et une planche. **Regarder la planche** à côté des visuels de `exemple-fill/` : même force, sinon recommencer.
+3. `python3 outils/fill.py assembler /tmp/<slug>` contrôle tout (textes, dates, unités, formule recommandée), fabrique la version d'une page en PDF et écrit `pret.json`. Une erreur affichée se corrige, elle ne se contourne pas.
+4. `cp _modele-fill/index.html <slug>/`, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>/pret.json`. Le lien affiché, avec `#k=`, est le seul à envoyer.
+Corriger un dossier existant : `dossier.py lire <slug> --cle K > /tmp/<slug>/pret.json`, `fill.py ouvrir /tmp/<slug>`, modifier `dossier.json`, puis 3 et 4 avec `--cle K`.
+
+## Les pièces : le niveau attendu
+
+Cinq à huit pièces d'un même mois, entièrement rédigées, avec les faits du destinataire (noms, lieux, dates lus sur son site ou sa page) et à SA charte (voir « Charte du prospect »), jamais à celle de Fill. Chacune est une vraie création : une idée propre au sujet avant la mise en page, un mot ou un chiffre très grand, une photo ou un dessin qui le contredit ou le complète, deux à quatre couleurs tenues, une police de titre forte et une sobre (`npm i @fontsource/...`). Code d'exemple : `outils/fill/pieces-exemple.html`. Photos : celles de leur site quand elles sont belles, sinon le dossier `img/` de la branche `photos` du dépôt studioes29/fill, d'accord avec la saison, sans visage reconnaissable ; à défaut, un visuel typographique. Refusés : photo dans un cadre avec un titre dessous, icônes, dégradés, cartes empilées, 3D, gabarit rempli. S'il n'est pas à ce niveau, pas de dossier.
+
+## `dossier.json`
+
+- `marque` "fill" ; `nom` ; `type` "collectivite" ou "entreprise" ; `ville` ; `date`, `expire` (AAAA-MM-JJ : 45 jours, ou la prise de poste pour un Relais) ; `contact` {`rdv`, `mail`}
+- `formule` : "relais", ou la formule **recommandée**, toujours la plus petite qui contient le mois préparé. L'outil refuse une formule trop grande : les offres plus fournies sont mises en avant à côté, avec ce qu'elles ajouteraient.
+- `accroche` : une ou deux phrases courtes qui disent ce qu'il y a en dessous. `titre`, `sousTitre` facultatifs (« Votre mois de mai / est déjà prêt », « Pendant le recrutement / rien ne s'arrête »).
+- `compris` : {`source` (« D'après votre site, lu le … »), `lignes` : trois [titre court, phrase]} ; leur besoin tel qu'on le lit, jamais un reproche.
+- `mois` : {`items` : [{`type`, `n`, `img` ("affiche.webp"), `jour`, `titre`, `texte` (texte complet, paragraphes séparés par une ligne vide), `cadre` (facultatif, "72%" : partie visible dans le calendrier)}], `sansVisuel` : {"actu": 1, "agenda": 1} pour ce qui part sans visuel}. Types et unités : post, story, actu, agenda, annonce, gabarit, majpage, presse (1), bulletin (2, par page), news, page, flyer (3), affiche (4), photo (13). Ce qui reste à fixer avec eux s'écrit entre crochets : `[heure]`.
+- `besoin` (sauf Relais) : total des unités du mois, `sansVisuel` compris.
+- `annee` (sauf Relais) : {`c` : cinq couleurs de leur charte, `mois` : douze ["Mai", "Les portes ouvertes", 15], à partir du mois préparé}. Des estimations honnêtes à partir de leurs temps forts ; l'outil vérifie que l'année tient dans la formule avec le report d'un mois sur l'autre.
+- `fourni` (sauf Relais) : ce que les formules plus grandes ajouteraient chez eux, pour les unités restantes : {"regulier": "un reportage photo et sept publications"}. Le reportage photo n'existe qu'à partir de Régulier.
+- `charte` : {`couleurs`} ; `faq` (facultatif) : [{`q`, `r`}]
 
 ## Publication
 
-- **Un nouveau dossier est toujours publié chiffré ; la clé ne figure que dans le lien envoyé et dans la carte Hors-champ.** Écrire le JSON en clair hors du dépôt, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>.json` (voir `README.md`, « Outil `outils/dossier.py` »). Le lien à envoyer est celui qu'affiche l'outil : `https://dossiers.studioes.fr/<slug>/#k=<clé>`.
+- Un dossier est toujours publié chiffré ; la clé ne figure que dans le lien envoyé et dans la carte Hors-champ.
 - Slug : nom de la structure plus un suffixe aléatoire de 6 caractères (`mairie-huelgoat-p4x8nd`) ; `python3 outils/dossier.py slug "<nom>"`.
 - `expire` : date du dossier plus 45 jours pour un abonnement ; pour Relais, la date de prise de poste ou de vacance du poste lue dans `signal`. Le dossier est retiré automatiquement après cette date (voir `README.md`, « Expiration »).
 
-## Champs de `data.json`
+## Ancienne présentation (dossiers envoyés avant le 23 décembre 2026) : champs de `data.json`
 
 - `marque` : "fill" ; `nom` ; `type` : "collectivite" ou "entreprise" ; `ville` ; `date` (AAAA-MM-JJ) ; `expire` (AAAA-MM-JJ)
 - `titre`, `sousTitre` (facultatifs, sinon « Votre communication, / sans perdre le fil. »)
@@ -22,7 +44,7 @@ Exemples fictifs : `exemple-fill/` (abonnement, avec `commande/`), `exemple-fill
 - `formule` : essentiel | regulier | soutenu | relais (sinon calculée sur les unités du mois) ; `pourquoi` : 1 à 2 phrases
 - `faq` (facultatif) : [{`q`, `r`}] ; `contact` : {`rdv`, `mail`}
 
-## Dossier avec première commande : les pièces d'abord (9 décembre 2026)
+## Ancienne présentation : dossier avec première commande : les pièces d'abord (9 décembre 2026)
 
 Dès que `premiereCommande` : {`prix`, `texte`, `objet` (facultatif, objet du mail « oui »)} est présent, la page change d'ordre : couverture courte (titre, une phrase, les pièces en raccourcis et le prix), **les pièces entières**, le prix et « Répondre oui par e-mail », puis les constats, l'abonnement en une rubrique, les questions du dossier. Les rubriques « Comment ça marche », « Un mois avec Fill », la carte de formule et le cadre n'apparaissent plus.
 

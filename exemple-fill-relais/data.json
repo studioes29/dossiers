@@ -1,20 +1,103 @@
 {
  "marque": "fill",
  "exemple": true,
- "nom": "Commune de Kerlan",
+ "nom": "Commune de Lanvizec",
  "type": "collectivite",
- "ville": "Kerlan",
- "date": "2026-10-29",
- "titre": "Pendant le recrutement,",
- "sousTitre": "rien ne s'arrête.",
- "accroche": "Kerlan recrute un chargé de communication. D'ici l'arrivée de la personne retenue, le site, les réseaux et le bulletin continuent de vivre.",
- "signal": {"type": "recrutement", "titre": "Chargé de communication (H/F), poste ouvert", "texte": "Annonce publiée le 21 octobre, candidatures jusqu'au 20 novembre. Prise de poste envisagée en janvier.", "lien": "https://fill.studioes.fr/relais/"},
- "constats": [
-  {"titre": "Les actualités du site", "etat": "moyen", "texte": "Plus d'actualité depuis le 3 octobre, alors que la cérémonie du 11 Novembre et le marché de Noël approchent."},
-  {"titre": "Les réseaux sociaux", "etat": "moyen", "texte": "La page Facebook ralentit depuis septembre : deux publications en un mois."},
-  {"titre": "Le bulletin de janvier", "etat": "absent", "texte": "Le numéro de janvier se prépare habituellement en novembre : il tombe pendant la vacance du poste."}
- ],
+ "ville": "Lanvizec",
+ "date": "2027-06-14",
  "formule": "relais",
- "pourquoi": "Huit à dix semaines de vacance, de mi-novembre à l'arrivée en janvier : le bulletin, les vœux et les fêtes de fin d'année sont couverts, et la passation est prête pour la personne recrutée.",
- "contact": {"rdv": "https://cal.com/studioes/30min", "mail": "contact@studioes.fr"}
+ "titre": "Pendant le recrutement",
+ "sousTitre": "rien ne s’arrête",
+ "accroche": "Votre poste se libère fin juin. Voici le mois de juillet de la personne attendue, déjà préparé.",
+ "compris": {
+  "source": "D’après votre annonce du 10 juin et votre site",
+  "lignes": [
+   [
+    "Un poste à pourvoir",
+    "Candidatures jusqu’au 15 juillet, arrivée prévue en septembre."
+   ],
+   [
+    "Un été chargé",
+    "La fête du port les 17 et 18 juillet, et un concert chaque mardi."
+   ],
+   [
+    "Une rue en travaux",
+    "La rue du Môle est fermée du 5 au 16 juillet."
+   ]
+  ]
+ },
+ "charte": {
+  "couleurs": [
+   "#1B2BC8",
+   "#FFD21F",
+   "#FF9EC4",
+   "#F23F2B"
+  ]
+ },
+ "mois": {
+  "items": [
+   {
+    "type": "post",
+    "img": "horaires.webp",
+    "jour": "2027-07-01",
+    "titre": "Les horaires d’été",
+    "texte": "« À partir d’aujourd’hui, la mairie vous accueille de 8 h 30 à 12 h et de 13 h 30 à 17 h, du lundi au vendredi. Le samedi, de 9 h à 12 h. »\n\nLa page du site et la fiche Google sont mises à jour le même jour."
+   },
+   {
+    "type": "post",
+    "img": "mole.webp",
+    "jour": "2027-07-02",
+    "titre": "La rue du Môle",
+    "texte": "« On refait les pavés ! La rue du Môle est fermée du lundi 5 au vendredi 16 juillet. Passez par le quai Sainte-Anne, les commerces restent ouverts. »"
+   },
+   {
+    "type": "affiche",
+    "img": "baignade.webp",
+    "jour": "2027-07-05",
+    "titre": "La baignade surveillée",
+    "texte": "Une affiche pour la plage et le poste de secours, et la même en publication.\n\n« Plage de Kerhoas, on se baigne tous les jours de 11 h à 19 h sous l’œil des sauveteurs, jusqu’au 29 août. En mer, un seul numéro : le 196. »"
+   },
+   {
+    "type": "post",
+    "img": "mardis.webp",
+    "jour": "2027-07-06",
+    "titre": "Les mardis du quai",
+    "texte": "« Ce soir à 19 h, on commence avec le Trio Kan ar Mor. C’est gratuit, c’est sur le quai Sainte-Anne, et il y en a un chaque mardi de juillet. »"
+   },
+   {
+    "type": "news",
+    "img": "lettre.webp",
+    "jour": "2027-07-08",
+    "titre": "La lettre de juillet",
+    "texte": "Objet : Juillet au port\n\nDeux mouillages de plus pour les bateaux de passage, le programme de la fête du port et les concerts du mardi : tout ce qu’il faut savoir pour le mois."
+   },
+   {
+    "type": "affiche",
+    "img": "affiche.webp",
+    "jour": "2027-07-09",
+    "titre": "L’affiche de la fête du port",
+    "texte": "Prête à imprimer pour les commerces, et déclinée pour l’écran de la mairie et les réseaux. L’événement part le même jour à l’agenda du site et dans la presse locale."
+   },
+   {
+    "type": "post",
+    "img": "carre.webp",
+    "jour": "2027-07-15",
+    "titre": "Le programme en un coup d’œil",
+    "texte": "« Les régates à 10 h, le marché de la mer à 14 h, le concert et le fest-noz à 19 h, le feu d’artifice à 23 h. Gardez cette image, elle vous servira samedi. »"
+   },
+   {
+    "type": "story",
+    "img": "story.webp",
+    "jour": "2027-07-16",
+    "titre": "C’est demain",
+    "texte": "Story, la veille à 18 h.\n\n« Demain, on commence à 10 h par les régates. Parking au stade, navette toutes les vingt minutes. »",
+    "cadre": "0%"
+   }
+  ]
+ },
+ "contact": {
+  "rdv": "https://cal.com/studioes/30min",
+  "mail": "contact@studioes.fr"
+ },
+ "pdf": "une-page.pdf"
 }

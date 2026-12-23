@@ -8,7 +8,7 @@
  "client": {"nom": "Commune exemple", "adresse": "Place de la Mairie, 29000 Exemple", "siret": "", "mail": "", "signataire": {"nom": "", "fonction": "Maire"}},
  "objet": "Service de communication externalisée Fill, formule Régulier",
  "lignes": [
-  {"l": "Abonnement Régulier", "detail": "22 unités par mois, selon le barème publié sur fill.studioes.fr", "p": 990, "u": "par mois"}
+  {"l": "Abonnement Régulier", "detail": "35 unités par mois, selon le barème publié sur fill.studioes.fr", "p": 990, "u": "par mois"}
  ],
  "total": {"ponctuel": 0, "mensuel": 990},
  "articles": [
