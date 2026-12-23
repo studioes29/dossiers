@@ -6,6 +6,13 @@
 
 Manifeste : {"idee": "...", "mot": "...", "manque": [...], "fichiers": [{"chemin": "/abs/affiche.pdf", "role": "livrable|apercu|source|site",
 "nom": "affiche-forum.pdf", "type": "affiche|post|pdf|web|email|visuel|video", "livrable": "affiche-1", "libelle": "Affiche", "legende": "...", "contenu": {...}}]}
+« manque » : ce qu'Ewen doit savoir, un objet par point, pour qu'il valide vite sans rien laisser passer :
+  {"genre": "regler", "t": "Adresse de billetterie qui ne marche pas", "d": "Pages 30 et 32. Il faut la vraie avant d'imprimer."}
+  {"genre": "client", "t": "Photos libres de droits à la place de celles des compagnies", "d": "Aucune n'est arrivée.", "question": "Toutes les images … : est-ce que cela vous convient ?"}
+  {"genre": "info", "t": "Encrage mesuré à 299 % au plus, polices incorporées."}
+« regler » : une erreur, un risque ou un choix qui ne peut pas partir sans sa décision. « client » : seul le client peut répondre (« question » : la phrase
+à ajouter à son mot, vouvoiement). « info » : tout le reste, technique ou pour mémoire. Au plus cinq points « regler » et « client » réunis, les plus graves
+d'abord ; « t » : douze mots au plus, compréhensible sans contexte ; « d » : une ou deux phrases, où c'est et ce qu'il faut. Une donnée d'essai compte pareil.
 Le site d'un client (projet de Studio ES) : une seule page HTML autonome, images et polices comprises, en rôle « site ». Elle est rangée à une adresse
 privée de studioes.fr, la même d'une version à l'autre ; les captures d'écran vont en « apercu ».
 Projet de Studio ES : « creation_prendre » rend « deja_livre », les étapes déjà faites de ce projet, avec dossier et cle pour « reprendre ».
@@ -18,6 +25,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def deposer(i, man):
     m = json.load(open(man)); cle = secrets.token_bytes(32); d = i[:8] + '-' + secrets.token_hex(8); os.makedirs(f'{R}/c/{d}'); F = []; total = 0
+    for x in m.get('manque', []):  # chaque point est classé : ce qui se tranche ne se perd plus parmi les notes techniques
+        assert isinstance(x, dict) and x.get('genre') in ('regler', 'client', 'info') and str(x.get('t', '')).strip(), "« manque » : chaque point est un objet {genre: regler, client ou info, t, d} (voir l'en-tête)"
+        assert x['genre'] == 'info' or len(x['t']) <= 110, f"« manque » : titre trop long, le détail va dans « d » : {x['t'][:60]}…"
+        assert x['genre'] != 'client' or str(x.get('question', '')).strip(), f"« manque » : la question à poser au client est à écrire : {x['t'][:60]}"
     for n, f in enumerate(m['fichiers']):
         f = dict(f); p = f.pop('chemin', None)
         assert f.get('role') in ('livrable', 'apercu', 'source', 'site'), f"rôle manquant : {f.get('nom')}"
