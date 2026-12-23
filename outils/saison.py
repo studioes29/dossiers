@@ -5,7 +5,7 @@
 
 <source> (hors du dépôt) contient :
   lieu.json     lieu, court, salle, nom_mention, dates [{id, j, n, m, h, nom, g, c}], ouverture [3 id], pile [3 id],
-                valide (id de l'affiche du bon à tirer), bat (« le 12 janvier »), correction {x, y, l, t, tx, ty} (repère 900 x 1273),
+                valide (id de l'affiche du bon à tirer), bat (« le 12 janvier »), correction {x, y, l, t, tx, ty, c facultatif : encre, blanche sur fond rouge} (repère 900 x 1273),
                 tampon [gauche %, haut %] (jamais sur un visage), expire, depart, combien, intro, mention (facultatifs)
   pieces/       <id>-affiche|post|story|banniere|ecran.png par date, gabarit.png, avant.png, brochure.png
 """
