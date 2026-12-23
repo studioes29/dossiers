@@ -3,3 +3,4 @@
 @font-face{font-family:Urbanist;font-style:italic;font-weight:100 900;font-display:swap;src:url(../assets/f/ur-i.woff2) format("woff2")}
 :root{--pj-doux:url(../assets/saison/t_doux.webp);--pj-nuit:url(../assets/saison/t_sombre.webp)}
 html{background:#141414;-webkit-text-size-adjust:100%}html.fill{background:#EDE8DF}body{margin:0}
+@page{size:A4;margin:0}@media print{html{background:#fff!important}}

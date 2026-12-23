@@ -36,6 +36,10 @@ const photo = (P) => P.proc === "photo" || P.proc === "festival";
 const enSite = (P) => P.proc === "site" || P.proc === "pret";
 const quandOu = (P) => [...(P.suivi?.date ? [["Quand", ech(maj(jourLong(P.suivi.date)))]] : []), ...(P.suivi?.lieu ? [["Où", ech(P.suivi.lieu)]] : [])];
 
+// ce que le client a signé en ligne, rappelé dans sa confirmation (accusé de réception de la commande)
+const signature = (P) => { const a = P.suivi?.accord; if (!a?.nom || a.mode === "bon") return []; const le = a.le ? new Date(a.le).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ").replace(/(\d\d):(\d\d)$/, "$1\u00a0h\u00a0$2") : "";
+  return [`Devis n° ${ech(num(P))} signé en ligne par ${ech(a.nom)}${le ? `, le ${le}` : ""}, avec les <a href="${F(P) ? "https://fill.studioes.fr/conditions/" : "https://studioes.fr/conditions/"}">conditions générales</a>${typeof a.cgv === "string" ? ` du ${jourFr(a.cgv, 1)}` : ""}. Le devis signé s’enregistre en PDF depuis votre page.`]; };
+
 // n : nom affiché dans Hors-champ ; auto : part sans geste d'Ewen, donc seulement une fois le modèle validé.
 // Chaque mail s'ouvre par « Bonjour Camille, » et se ferme par « À très vite, » avant la signature (voir gabarit.js).
 // Studio ES écrit « je » ; Fill écrit « on ».
@@ -60,13 +64,14 @@ export const MAILS = {
     bouton: { libelle: "Donner mon accord", lien: lien(P) }, fin: "Au plaisir de vous lire," }) },
   confirme: { n: "Commande ferme", auto: 1, f: (P) => { const suite = `Cette page vous suit du début à la fin : dates, versions à relire, fichiers. On commence par quelques questions, posées une seule fois.`; return pub(P) ? { objet: `Commande enregistrée : ${objetDe(P)}`, titre: "C’est parti", suite: ech(objetDe(P)),
       texte: [`Merci pour votre confiance. Votre accord est bien arrivé et votre commande est enregistrée : ${F(P) ? "on s’y met" : "je m’y mets"}.`, parMois(P) ? "Rien à régler aujourd’hui." : "Rien à régler avant la livraison."], lignes: [["Devis", ech(num(P))], ["Montant", prixDe(P)], ...(P.engagement ? [["Engagement", ech(P.engagement)]] : []), ["Facture", parMois(P) ? "Chorus Pro, à la fin de chaque mois" : "Chorus Pro, après livraison"]],
-      bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite] }
+      bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite, ...signature(P)] }
     : { objet: `Votre commande est confirmée, devis n° ${num(P)}`, titre: "C’est parti", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
-      texte: [`Merci pour votre confiance. Votre ${P.suivi?.accord?.fois || F(P) ? "premier règlement" : "acompte"} de ${eur(P.suivi?.paye ?? acompteDe(P))} est bien arrivé et votre commande est ferme : ${F(P) ? "on s’y met" : "je m’y mets"}. La facture vous parvient sous 24 heures.`], lignes: [["Projet", ech(maj(objetDe(P)))], ["Devis", ech(num(P))], ...(P.suivi?.accord?.fois ? [["Suite", `${P.suivi.accord.fois - 1} mensualités`]] : F(P) ? [] : [["Solde", `${eur(soldeDe(P))}, à la livraison`]])],
-      bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite] }; } },
-  virement: { n: "Accord reçu, virement attendu", auto: 1, f: (P) => ({ objet: `Votre accord est enregistré, devis n° ${num(P)}`, titre: "Votre accord est noté", suite: "il reste le virement",
+      texte: [`Merci pour votre confiance. Votre ${P.suivi?.accord?.fois || F(P) ? "premier règlement" : "acompte"} de ${eur(P.suivi?.paye ?? acompteDe(P))} est bien arrivé et votre commande est ferme : ${F(P) ? "on s’y met" : "je m’y mets"}. La facture vous parvient sous 24 heures.`], lignes: [["Projet", ech(maj(objetDe(P)))], ["Devis", ech(num(P))], ...(P.suivi?.accord?.fois ? [["Suite", `${P.suivi.accord.fois - 1} mensualités${P.suivi?.paye ? ` de ${eur(P.suivi.paye)}` : ""}`]] : F(P) ? [] : [["Solde", `${eur(soldeDe(P))}, à la livraison`]])],
+      bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite, ...signature(P)] }; } },
+  virement: { n: "Accord reçu, virement attendu", auto: 1, f: (P) => ({ objet: `Votre accord est enregistré, devis n° ${num(P)}`, titre: "C’est signé", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
     texte: [`Merci pour votre confiance. La facture ${F(P) ? "" : "d’acompte "}de ${eur(acompteDe(P))} vous parvient sous 24 heures, avec les coordonnées bancaires. ${F(P) ? "On démarre" : "Je démarre"} dès que le virement arrive.`],
-    bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: ["Vous pouvez prendre un peu d’avance en répondant aux quelques questions de cadrage : c’est de là que part le calendrier."] }) },
+    prix: true, lignes: [...lignesDevis(P), [F(P) ? "À régler" : "Acompte à régler", eur(acompteDe(P))], ...(F(P) ? [] : [["Solde à la livraison", eur(soldeDe(P))]])],
+    bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: ["Vous pouvez prendre un peu d’avance en répondant aux quelques questions de cadrage : c’est de là que part le calendrier.", ...signature(P)] }) },
   rappel_accord: { n: "Page de paiement quittée", auto: 1, f: (P) => ({ objet: `Votre commande est restée en suspens, devis n° ${num(P)}`, titre: "On reprend où vous en étiez ?", suite: ech(objetDe(P)),
     texte: ["La page de paiement s’est refermée avant la fin. Rien n’est perdu : vos coordonnées et vos choix sont gardés.", "Vous préférez un virement ? C’est possible depuis la même page. Et si une question vous a arrêté, répondez-moi ici."], bouton: { libelle: "Reprendre", lien: lien(P) } }) },
   rappel_cadrage1: { n: "Rappel du cadrage, 3 jours", auto: 1, f: (P) => ({ objet: `${maj(objetDe(P))} : quelques réponses et on commence`, titre: "Cinq minutes, et on commence", suite: ech(objetDe(P)),

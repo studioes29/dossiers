@@ -20,6 +20,12 @@ const net = (s: unknown, n = 300) => String(s ?? "").replace(/[\u0000-\u0008\u00
 const stripe = () => new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "");
 type P = any;
 
+// signature en ligne : le devis tel que signé est figé en texte, avec son empreinte SHA-256, pour servir de preuve.
+// CGV : la version en ligne au moment de l'accord, à changer ici en même temps que sur les sites.
+const CGV: Record<string, string> = { studio: "2026-12-20", fill: "2026-11-13" };
+const empreinte = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((o) => o.toString(16).padStart(2, "0")).join("");
+const courte = (h: unknown) => h ? String(h).slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ") : null;
+
 const noter = (p: P, cle: string, qui: string, texte: string, detail: unknown = {}, alerte = true) => sb.rpc("projet_noter", { p: p.id, p_cle: cle, p_qui: qui, p_texte: texte, p_detail: detail, p_alerte: alerte });
 const faits = async (id: string) => new Set(((await sb.from("projet_evenement").select("cle").eq("projet_id", id)).data ?? []).map((x: any) => x.cle));
 const suivre = async (p: P, s: Record<string, unknown>) => { p.suivi = { ...p.suivi, ...s }; await sb.from("projet").update({ suivi: p.suivi, maj: new Date().toISOString() }).eq("id", p.id); };
@@ -33,7 +39,7 @@ const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom"
 const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return { fichiers: await joints(p.id),
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -130,7 +136,8 @@ async function page(req: Request, b: any) {
     if (b.fichier?.contenu) { const c = String(b.fichier.contenu); if (c.length > 8e6 || !/^[A-Za-z0-9+/=]+$/.test(c) || !/\.(pdf|jpe?g|png)$/i.test(String(b.fichier.nom ?? ""))) return json({ erreur: "Le bon de commande doit être un PDF ou une image de moins de 6 Mo.", champ: "fichier" }, 400); fichier = { name: net(b.fichier.nom, 100), content: c }; }
     if (mode === "bon" && !fichier) return json({ erreur: "Ajoutez votre bon de commande, ou signez en ligne.", champ: "fichier" }, 400);
     const fois = !pub && mode === "carte" && ["site", "outil"].includes(p.proc) && p.type_client === "prive" && [6, 12].includes(Number(b.fois)) ? Number(b.fois) : 0;
-    const accord = { nom, fonction, mode, fois, le: new Date().toISOString(), cgv: true, ...(b.anticipe ? { anticipe: true } : {}), total: p.devis.total, devis: p.devis.num, agent: net(req.headers.get("user-agent"), 160) };
+    const le = new Date().toISOString(), signe = JSON.stringify({ devis: p.devis, objet: objetDe(p), structure: p.structure, client: { nom, fonction, adresse: adresse || p.adresse || null, siret: siret || p.siret || null, email: p.email }, reglement: { mode, fois, premier: pub ? 0 : acompteDe(p) }, conditions: CGV[p.marque] ?? CGV.studio, le });
+    const accord = { nom, fonction, mode, fois, le, cgv: CGV[p.marque] ?? CGV.studio, email: p.email, ip: net((req.headers.get("x-forwarded-for") ?? "").split(",")[0], 60) || null, signe, empreinte: await empreinte(signe), ...(b.anticipe ? { anticipe: true } : {}), total: p.devis.total, devis: p.devis.num, agent: net(req.headers.get("user-agent"), 160) };
     const coord = { adresse: adresse || p.adresse, siret: siret || p.siret, code_service: net(b.code_service, 60) || p.code_service, engagement: net(b.engagement, 60) || p.engagement, fonction: fonction || p.fonction, ...(p.contact && p.contact !== p.structure ? {} : { contact: nom }) };
     await sb.from("projet").update(coord).eq("id", p.id); Object.assign(p, coord);
     await annuler(p, "relance%");
