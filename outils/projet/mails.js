@@ -14,10 +14,13 @@ export const OBJETS = { saison: "votre saison", photo: "votre reportage", site: 
 export const objetDe = (P) => P.objet || OBJETS[P.proc] || "votre projet";
 // premier règlement : 30 % pour Studio ES ; le premier mois ou la commande entière pour Fill
 export const acompteDe = (P) => P.marque === "fill" ? Number(P.devis?.total ?? 0) + Number(P.devis?.mensuel ?? 0) : Math.round(Number(P.devis?.total ?? 0) * 30) / 100;
-export const soldeDe = (P) => Math.round((Number(P.devis?.total ?? 0) - (P.type_client === "public" ? 0 : acompteDe(P))) * 100) / 100;
+// rien à solder quand les mensualités ou Fill sont déjà réglés par carte ; une collectivité règle le tout après la livraison
+export const soldeDe = (P) => { const pub = P.type_client === "public", t = Number(P.devis?.total ?? 0), m = Number(P.devis?.mensuel ?? 0); if (!pub && (P.marque === "fill" || P.suivi?.accord?.fois)) return 0; return Math.round((pub ? (P.marque === "fill" && !t ? m : t) : t - acompteDe(P)) * 100) / 100; };
 const lignesDevis = (P) => { const d = P.devis ?? {}, l = (d.lignes ?? []).map((x) => [ech(x.l), eur(x.p * (x.q || 1)) + (x.mois ? " par mois" : "")]); if ((d.lignes ?? []).filter((x) => !x.mois).length > 1) l.push(["Total", eur(d.total)]); return l; };
 const lien = (P, a) => `${PAGE}${a ? "?" + a : ""}#${P.jeton ?? "exemple"}`;
 const pub = (P) => P.type_client === "public";
+// le prix d’une commande : un total, un montant mensuel, ou les deux
+export const prixDe = (P) => { const d = P.devis ?? {}, t = Number(d.total) || 0, m = Number(d.mensuel) || 0; return t ? eur(t) + (m ? `, puis ${eur(m)} par mois` : "") : `${eur(m)} par mois`; };
 const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (P) => P.devis?.num ?? "261222-K7PM";
 const der = (P) => (P.suivi?.versions ?? []).slice(-1)[0] ?? {};
@@ -43,8 +46,8 @@ export const MAILS = {
       : "Merci pour votre message. Je le lis moi-même et vous recevez une réponse sous 48 heures, avec un devis détaillé si votre projet s’y prête."],
     ...(L.length ? { prix: true, lignes: L } : { lignes: D }), bouton: { libelle: "Réserver un appel", lien: RDV },
     apres: [...(L.length && D.length ? [`C’est noté aussi : ${D.map((x) => x[1]).join(", ")}.`] : []), `Envie d’en parler de vive voix ? Choisissez votre moment : trente minutes, au téléphone, ${F(P) ? "avec Ewen" : "avec moi"}.`, "Un détail vous revient ? Il suffit de répondre à ce message.", ...(F(P) ? ['En attendant, l’espace client se visite sans compte, sur <a href="https://fill.studioes.fr/espace/?demo">une commune fictive</a>.'] : [])] }; } },
-  devis: { n: "Envoi du devis", f: (P) => ({ objet: `${F(P) ? "Votre proposition Fill" : "Votre devis"} : ${objetDe(P)}`, titre: F(P) ? "Votre proposition" : "Votre devis", suite: ech(objetDe(P)),
-    texte: [P.suivi?.mot ? ech(P.suivi.mot) : F(P) ? `Merci de votre intérêt pour Fill. Voici la proposition pour ${ech(objetDe(P))}, avec ce que comprend chaque ligne.` : `Merci de m’avoir parlé de votre projet. Voici le devis pour ${ech(objetDe(P))}, avec ce que comprend chaque ligne.`,
+  devis: { n: "Envoi du devis", f: (P) => ({ objet: `${F(P) ? "Votre proposition Fill" : "Votre devis"} pour ${objetDe(P)}`, titre: F(P) ? "Votre proposition" : "Votre devis", suite: `pour ${ech(objetDe(P))}`,
+    texte: [P.suivi?.mot ? ech(P.suivi.mot) : F(P) ? `Merci de votre intérêt pour Fill. Voici la proposition pour ${ech(objetDe(P))}. Sur la page, chaque ligne dit ce qu’elle comprend.` : `Merci de m’avoir parlé de votre projet. Voici le devis pour ${ech(objetDe(P))}. Sur la page, chaque ligne dit ce qu’elle comprend.`,
       pub(P) ? "Un bon de commande ou une signature en ligne suffit pour commencer." : F(P) ? "On commence dès votre accord." : "Je commence dès votre accord et le règlement de l’acompte."],
     prix: true, lignes: lignesDevis(P), bouton: { libelle: F(P) ? "Lire la proposition" : "Lire le devis", lien: lien(P) },
     apres: [`Une hésitation, une ligne à revoir ? ${F(P) ? "Écrivez-nous, on ajuste." : "Écrivez-moi, j’ajuste."} Vous pouvez aussi transmettre la page à la personne qui décide avec vous : rien à imprimer.`, P.devis?.jusquau ? `Valable jusqu’au ${jourFr(P.devis.jusquau)}.` : "Valable 30 jours."] }) },
@@ -55,7 +58,7 @@ export const MAILS = {
     texte: [`Je repense à votre projet : ${F(P) ? "la proposition" : "le devis"} pour ${ech(objetDe(P))} reste valable jusqu’${P.devis?.jusquau ? `au ${jourFr(P.devis.jusquau)}` : "au terme des 30 jours"}, et j’ai de quoi vous accueillir dans le calendrier d’ici là.`, "Si le moment n’est plus le bon, dites-moi simplement quand reprendre : je le note et je reviens vers vous à cette date."],
     bouton: { libelle: "Donner mon accord", lien: lien(P) }, fin: "Au plaisir de vous lire," }) },
   confirme: { n: "Commande ferme", auto: 1, f: (P) => { const suite = `Cette page vous suit du début à la fin : dates, versions à relire, fichiers. On commence par quelques questions, posées une seule fois.`; return pub(P) ? { objet: `Commande enregistrée : ${objetDe(P)}`, titre: "C’est parti", suite: ech(objetDe(P)),
-      texte: [`Merci pour votre confiance. Votre accord est bien arrivé et votre commande est enregistrée : ${F(P) ? "on s’y met" : "je m’y mets"}.`, "Rien à régler avant la livraison."], lignes: [["Devis", ech(num(P))], ["Montant", eur(P.devis?.total)], ...(P.engagement ? [["Engagement", ech(P.engagement)]] : []), ["Facture", "Chorus Pro, après livraison"]],
+      texte: [`Merci pour votre confiance. Votre accord est bien arrivé et votre commande est enregistrée : ${F(P) ? "on s’y met" : "je m’y mets"}.`, "Rien à régler avant la livraison."], lignes: [["Devis", ech(num(P))], ["Montant", prixDe(P)], ...(P.engagement ? [["Engagement", ech(P.engagement)]] : []), ["Facture", "Chorus Pro, après livraison"]],
       bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: [suite] }
     : { objet: `Votre commande est confirmée, devis n° ${num(P)}`, titre: "C’est parti", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
       texte: [`Merci pour votre confiance. Votre ${P.suivi?.accord?.fois || F(P) ? "premier règlement" : "acompte"} de ${eur(P.suivi?.paye ?? acompteDe(P))} est bien arrivé et votre commande est ferme : ${F(P) ? "on s’y met" : "je m’y mets"}. La facture vous parvient sous 24 heures.`], lignes: [["Projet", ech(maj(objetDe(P)))], ["Devis", ech(num(P))], ...(P.suivi?.accord?.fois ? [["Suite", `${P.suivi.accord.fois - 1} mensualités`]] : F(P) ? [] : [["Solde", `${eur(soldeDe(P))}, à la livraison`]])],
@@ -100,5 +103,5 @@ export const mailDe = (cle, P) => { const m = MAILS[cle]; if (!m) return null; c
 // l'alerte que reçoit Ewen sur contact@ : l'essentiel dans l'objet, pour être lu depuis la notification du téléphone
 export const alerteDe = (P, e) => { const d = e.detail ?? {}; const qui = P.structure || P.contact || P.email || "Un contact";
   return { objet: `${P.essai ? "[Essai] " : ""}${qui} : ${e.texte.charAt(0).toLowerCase()}${e.texte.slice(1)}`, html: gabarit({ marque: P.marque === "fill" ? "fill" : "studio", interne: true, titre: ech(e.texte.replace(/\.$/, "")), suite: ech(qui),
-    texte: d.message ? [ech(d.message).replace(/\n/g, "<br>")] : [], lignes: [["Projet", ech(maj(objetDe(P)))], ...(Number(P.devis?.total) ? [["Montant", eur(P.devis.total)]] : []), ...(P.contact && P.contact !== P.structure ? [["Contact", ech(P.contact)]] : []), ...(P.tel ? [["Téléphone", ech(P.tel)]] : []), ...(d.quand ? [["Quand", ech(d.quand)]] : [])],
+    texte: d.message ? [ech(d.message).replace(/\n/g, "<br>")] : [], lignes: [["Projet", ech(maj(objetDe(P)))], ...(Number(P.devis?.total) || Number(P.devis?.mensuel) ? [["Montant", prixDe(P)]] : []), ...(P.contact && P.contact !== P.structure ? [["Contact", ech(P.contact)]] : []), ...(P.tel ? [["Téléphone", ech(P.tel)]] : []), ...(d.quand ? [["Quand", ech(d.quand)]] : [])],
     bouton: { libelle: "Ouvrir sa fiche", lien: HORS_CHAMP } }) }; };

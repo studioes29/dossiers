@@ -7,7 +7,7 @@
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, suiviDe } from "./mails.js";
+import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -29,9 +29,10 @@ const prevoir = async (p: P, cle: string, jours = 0) => { let quand = new Date()
 const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut: "annule" }).eq("projet_id", p.id).eq("statut", "prevu").like("cle", motif);
 
 // ce que la page du client a le droit de connaître
-const vue = (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return {
+const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom").eq("projet_id", id).eq("genre", "jointe").order("cree")).data ?? [];
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; return { fichiers: await joints(p.id),
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|retenu|soir_|page_)/.test(x as string)),
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
 
 async function confirmer(p: P, session: string) {
@@ -100,13 +101,13 @@ async function page(req: Request, b: any) {
   const { data: p } = await sb.from("projet").select("*").eq("jeton", jeton).maybeSingle();
   if (!p || p.statut === "perdu") return json({ erreur: "Ce projet n'est plus en ligne. Écrivez à contact@studioes.fr." }, 404);
   const f = await faits(p.id), action = String(b.action ?? "lire");
-  const rendre = async () => { const { data: q } = await sb.from("projet").select("*").eq("id", p.id).single(); return json(vue(q, await faits(p.id))); };
+  const rendre = async () => { const { data: q } = await sb.from("projet").select("*").eq("id", p.id).single(); return json(await vue(q, await faits(p.id))); };
 
   if (action === "lire") {
     if (b.suivi) { try { await confirmerSuivi(p, String(b.suivi)); } catch (e) { console.error("suivi", e); } return rendre(); }
     if (b.session) { try { await confirmer(p, String(b.session)); } catch (e) { console.error("paiement", e); } return rendre(); }
     if (f.has("devis") && !f.has("devis_vu") && !b.moi) { await noter(p, "devis_vu", "client", "Devis ouvert."); f.add("devis_vu"); }
-    return json(vue(p, f));
+    return json(await vue(p, f));
   }
   if (action === "question") {
     const t = net(b.texte, 3000); if (t.length < 2) return json({ erreur: "Écrivez votre question." }, 400);
@@ -152,7 +153,7 @@ async function page(req: Request, b: any) {
     }
     await suivre(p, { accord: { ...accord, fichier: fichier?.name ?? null } });
     if (fichier) await envoyerSmtp({ sender: { name: "Studio ES", email: EWEN }, to: [{ email: EWEN }], replyTo: { email: p.email, name: p.structure ?? undefined }, subject: `${p.structure} : bon de commande reçu, devis ${p.devis.num}`, htmlContent: `<p>Bon de commande joint, déposé par ${nom}.</p>`, attachment: [fichier] });
-    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu. Facture d'acompte à envoyer avec le RIB.` : mode === "bon" ? `Bon de commande déposé : ${eur(p.devis.total)}.` : `Commande signée en ligne par ${nom} : ${eur(p.devis.total)}.`);
+    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu. Facture d'acompte à envoyer avec le RIB.` : mode === "bon" ? `Bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
     await prevoir(p, mode === "virement" ? "virement" : "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
     return rendre();
   }
@@ -166,14 +167,29 @@ async function page(req: Request, b: any) {
       await suivre(p, { session_suivi: s.id }); return json({ url: s.url });
     } catch (e) { console.error("suivi", e); return json({ erreur: "La page de paiement ne s'ouvre pas pour le moment. Réessayez dans un instant." }, 502); }
   }
+  // logo, photos, textes : le client les dépose depuis sa page, sans passer par un service de transfert
+  if (action === "joindre" || action === "retirer") {
+    if (!f.has("accord") && !f.has("acompte")) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
+    if (action === "retirer") { if (/^[0-9a-f-]{36}$/.test(String(b.id ?? ""))) await sb.from("hc_piece").delete().eq("id", b.id).eq("projet_id", p.id).eq("genre", "jointe"); return json({ fichiers: await joints(p.id) }); }
+    const nom = net(b.nom, 100).replace(/[\\/:*?"|]+/g, " ").trim(), ext = (/\.([a-z0-9]{2,5})$/i.exec(nom)?.[1] ?? "").toLowerCase(), c = String(b.contenu ?? "");
+    const T: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
+    if (!T[ext] && !/^(svg|ai|eps|psd|indd|docx?|xlsx?|pptx?|odt|ods|csv|txt|zip|heic)$/.test(ext)) return json({ erreur: `Ce type de fichier n'est pas accepté : ${nom}.` }, 400);
+    if (!c || c.length > 11e6 || !/^[A-Za-z0-9+/=]+$/.test(c)) return json({ erreur: `${nom} dépasse 8 Mo. Envoyez-le par un lien, dans vos réponses.` }, 400);
+    if ((await joints(p.id)).length >= 30) return json({ erreur: "Trente fichiers au plus. Pour la suite, collez un lien dans vos réponses." }, 409);
+    const { error } = await sb.rpc("piece_ajouter", { p_projet: p.id, p_genre: "jointe", p_nom: nom, p_mime: T[ext] ?? "application/octet-stream", p_b64: c, p_ordre: 0 });
+    if (error) { console.error("joindre", error.message); return json({ erreur: "Ce fichier n'est pas passé. Réessayez." }, 500); }
+    // déposé après les réponses : une seule alerte par quart d'heure, même pour vingt photos
+    if (f.has("cadrage")) { const { count } = await sb.from("projet_evenement").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", "fichiers").gte("le", new Date(Date.now() - 900e3).toISOString()); if (!count) await noter(p, "fichiers", "client", "Fichiers ajoutés sur sa page."); }
+    return json({ fichiers: await joints(p.id) });
+  }
   if (action === "cadrage") {
     if (!f.has("accord") && !f.has("acompte")) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
     const r: Record<string, string> = {}; for (const [k, v] of Object.entries(b.reponses ?? {}).slice(0, 12)) { const t = net(v, 4000); if (t) r[net(k, 160)] = t; }
-    if (!Object.keys(r).length) return json({ erreur: "Répondez à une question au moins." }, 400);
+    const J = (await joints(p.id)).length; if (!Object.keys(r).length && !J) return json({ erreur: "Répondez à une question au moins." }, 400);
     await suivre(p, { cadrage: r }); await annuler(p, "rappel_cadrage%");
     const { data: part } = await sb.rpc("projet_calendrier_auto", { p: p.id });
     const suite = part ? ` Son calendrier part ${new Date(part).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ")}, sauf si tu le changes ou le retiens.` : "";
-    await noter(p, "cadrage", "client", (f.has("cadrage") ? "Réponses de cadrage complétées." : "Réponses de cadrage reçues.") + suite, { message: Object.entries(r).map(([k, v]) => `${k} : ${v}`).join("\n") }); return rendre();
+    await noter(p, "cadrage", "client", (f.has("cadrage") ? "Réponses de cadrage complétées." : "Réponses de cadrage reçues.") + (J ? ` ${J} fichier${J > 1 ? "s" : ""} joint${J > 1 ? "s" : ""}.` : "") + suite, { message: Object.entries(r).map(([k, v]) => `${k} : ${v}`).join("\n") }); return rendre();
   }
   if (action === "relire") {
     const V = [...(p.suivi?.versions ?? [])], i = V.findIndex((x: any) => x.id === b.version); if (i < 0 || i !== V.length - 1) return json({ erreur: "Une version plus récente est en ligne : rechargez la page." }, 409);
@@ -266,9 +282,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
     const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
-    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets").eq("id", i).in("genre", ["version", "soir"]).maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null)").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
     const o = String(x.octets).slice(2), u8 = new Uint8Array(o.length / 2); for (let n = 0; n < u8.length; n++) u8[n] = parseInt(o.substr(n * 2, 2), 16);
-    return new Response(u8, { headers: { "Content-Type": /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(x.mime) ? x.mime : "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "cross-origin", "X-Robots-Tag": "noindex", ...(tele ? { "Content-Disposition": `attachment; filename="${String(x.nom).normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "-")}"` } : {}) } });
+    return new Response(u8, { headers: { "Content-Type": /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(x.mime) ? x.mime : "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "cross-origin", "X-Robots-Tag": "noindex", ...(tele || x.mime === "application/octet-stream" ? { "Content-Disposition": `attachment; filename="${String(x.nom).normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "-")}"` } : {}) } });
   }
   if (req.method !== "POST") return json({ erreur: "Méthode" }, 405);
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
