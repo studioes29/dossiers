@@ -7,7 +7,7 @@ Une seule fiche par réception (`d`) : moments (heure, invités), pièces par in
 - six étapes côté client, chacune avec sa surface (carton, chemin de table, plateau, couvert, salle, documents) ;
 - six documents (`DO`) : devis, menu, plan de salle, fiche cuisine, feuille de route, étiquettes d'allergènes ;
 - quatre écrans côté équipe (`P0`) : planning, devis, cuisine du week-end, matériel ;
-- trois niveaux de prix (`NI`).
+- deux formules (`NI`), celles de studioes.fr : l’outil dès 490 €, le sur mesure sur devis, suivi 9, 19 ou 39 €. Ne jamais afficher un prix absent du site.
 
 ## Ce qui change d'un prospect à l'autre (`data.json`)
 `theme.v` (couleurs lues sur son site), `polices`, `images` (`logo`, `mono`, `assis`, `cocktail`, `mixte`, `a_*` assiettes vues de dessus, `p_*` pièces détourées), `pieces`, `plats` et leurs allergènes (lus chez lui, jamais inventés), `regimes`, `receptions`, `equipes`, `stock` et `exemples` (annoncés comme des exemples), `mention`.
