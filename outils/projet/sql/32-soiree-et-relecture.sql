@@ -22,10 +22,11 @@ begin
     values ('studio', 'photo', 'saison', p.structure, p.contact, p.fonction, p.email, p.tel, p.adresse, p.type_client, p.siret, p.code_service, p.engagement, case when une then 'votre soirée photo' else 'votre soirée photo ' || i || ' sur ' || n end, 'Commandée avec la saison, devis n° ' || coalesce(p.devis->>'num','') || '.', p.source, '{}',
       jsonb_build_object('num', p.devis->>'num', 'date', p.devis->>'date', 'total', m, 'mensuel', 0, 'lignes', jsonb_build_array(jsonb_build_object('l', case when une then 'Photographie de scène, 1 soirée' else 'Photographie de scène, soirée ' || i || ' sur ' || n end || case when tot < plein then ', remise comprise' else '' end, 'd', case when une then coalesce(det, '') else '' end, 'p', m, 'mois', false))),
       jsonb_strip_nulls(jsonb_build_object('parent', p.id, 'date', d, 'accord', (p.suivi->'accord') - 'signe' - 'empreinte', 'paye', case when pub then null else ac end, 'acompte_num', num)), p.essai) returning id into e;
+    -- notés « toi » : ils ne remplissent pas l'écran « Ça a bougé »
     insert into projet_evenement (projet_id, cle, qui, texte, alerte) select e, k, q, x, false from (values
-      ('devis','auto','Sur le devis de la saison.'), ('devis_vu','auto','Lu avec la saison.'), ('accord','auto','Commandée avec la saison.')) v(k, q, x);
-    if not pub then insert into projet_evenement (projet_id, cle, qui, texte, alerte) values (e, 'acompte', 'auto', 'Acompte réglé avec celui de la saison : ' || replace(trim(to_char(ac, 'FM999990D00')), '.', ',') || ' €.', false), (e, 'facture_a', 'auto', 'Comprise dans la facture ' || coalesce(num, 'd''acompte') || '.', false); end if;
-    insert into projet_evenement (projet_id, cle, qui, texte, alerte) values (e, 'confirme', 'auto', 'Confirmée avec la saison.', false);
+      ('devis','toi','Sur le devis de la saison.'), ('devis_vu','toi','Lu avec la saison.'), ('accord','toi','Commandée avec la saison.')) v(k, q, x);
+    if not pub then insert into projet_evenement (projet_id, cle, qui, texte, alerte) values (e, 'acompte', 'toi', 'Acompte réglé avec celui de la saison : ' || replace(trim(to_char(ac, 'FM999990D00')), '.', ',') || ' €.', false), (e, 'facture_a', 'toi', 'Comprise dans la facture ' || coalesce(num, 'd''acompte') || '.', false); end if;
+    insert into projet_evenement (projet_id, cle, qui, texte, alerte) values (e, 'confirme', 'toi', 'Confirmée avec la saison.', false);
     -- ses cinq questions partent un mois avant, ou dix jours ouvrés après la commande si la date n'est pas connue
     insert into projet_mail (projet_id, cle, prevu) values (e, 'soiree', case when d is null then (ajouter_ouvres(current_date, 10) + time '10:07') at time zone 'Europe/Paris' else greatest(now() + interval '1 hour', (ajouter_ouvres(d - 30, 0) + time '10:07') at time zone 'Europe/Paris') end);
   end loop;
