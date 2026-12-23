@@ -64,7 +64,7 @@ begin
         r := facture_emettre(base || jsonb_build_object('cle', 'fill:' || o.id || ':premier', 'quoi', 'ouverture', 'montant', f.prix, 'reste', 0, 'jours', 15, 'periode', case when o.statut = 'active' then periode_org(o.id, o.anniversaire) end,
           'payee_le', case when o.statut = 'active' then o.anniversaire end, 'moyen', case when o.statut = 'active' then coalesce(o.premier_mode, 'carte') end,
           'lignes', jsonb_build_array(jsonb_build_object('l', 'Fill, formule ' || f.nom || ', premier mois', 'd', un || case when o.statut = 'active' then ', ' || _du_au(o.anniversaire, fin_periode_org(o.id, periode_org(o.id, o.anniversaire))) else ', à compter du règlement' end || '. Sans engagement au-delà de ce premier mois.', 'q', 1, 'pu', f.prix))));
-        if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r); end if;
+        if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r - 'emetteur' - 'client' - 'lignes'); end if;
       end if;
       if o.statut = 'active' then
         prem := periode_org(o.id, o.anniversaire);
@@ -75,7 +75,7 @@ begin
             continue when per = prem or (o.fin is not null and deb > o.fin) or exists (select 1 from mensualite where organisation_id = o.id and periode = per);
             r := facture_emettre(base || jsonb_build_object('cle', 'fill:' || o.id || ':' || per, 'quoi', 'abonnement', 'periode', per, 'montant', f.prix, 'reste', 0, 'jours', greatest(0, deb - prive.aujourdhui()),
               'lignes', jsonb_build_array(jsonb_build_object('l', 'Fill, formule ' || f.nom, 'd', upper(left(_du_au(deb, fin_periode_org(o.id, per)), 1)) || substr(_du_au(deb, fin_periode_org(o.id, per)), 2) || '. ' || f.unites || ' unités de production.', 'q', 1, 'pu', f.prix))));
-            if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r); end if;
+            if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r - 'emetteur' - 'client' - 'lignes'); end if;
           end loop;
         end if;
         -- réglé avant d'avoir été facturé
@@ -83,12 +83,12 @@ begin
           deb := debut_periode_org(o.id, x.periode);
           r := facture_emettre(base || jsonb_build_object('cle', 'fill:' || o.id || ':' || x.periode, 'quoi', 'abonnement', 'periode', x.periode, 'montant', x.montant, 'reste', 0, 'payee_le', (x.regle_le at time zone 'Europe/Paris')::date, 'moyen', x.mode,
             'lignes', jsonb_build_array(jsonb_build_object('l', 'Fill, formule ' || f.nom, 'd', upper(left(_du_au(deb, fin_periode_org(o.id, x.periode)), 1)) || substr(_du_au(deb, fin_periode_org(o.id, x.periode)), 2) || '. ' || case when x.periode ~ 'S' then f.unites_semaine else f.unites end || ' unités de production.', 'q', 1, 'pu', x.montant))));
-          if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r); end if;
+          if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r - 'emetteur' - 'client' - 'lignes'); end if;
         end loop;
         for x in select c.* from commande c where c.organisation_id = o.id and c.statut = 'payee' and not exists (select 1 from facture_emise e where e.cle = 'fill:cmd:' || c.id) order by c.creee loop
           r := facture_emettre(base || jsonb_build_object('cle', 'fill:cmd:' || x.id, 'quoi', 'unites', 'montant', x.total, 'reste', 0, 'payee_le', j, 'moyen', case when x.stripe_session is null then 'virement' else 'carte' end,
             'lignes', jsonb_build_array(jsonb_build_object('l', 'Fill, unités supplémentaires', 'd', 'Créditées dès le règlement.', 'q', x.unites, 'pu', x.prix_unitaire))));
-          if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r); end if;
+          if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r - 'emetteur' - 'client' - 'lignes'); end if;
         end loop;
       end if;
     end if;
@@ -104,7 +104,7 @@ begin
         r := facture_emettre(base || jsonb_build_object('cle', 'fill:' || o.id || ':' || x.periode || ':plus', 'quoi', 'unites', 'periode', x.periode, 'montant', (hf->>'total')::numeric, 'reste', 0, 'jours', 15,
           'lignes', jsonb_build_array(jsonb_build_object('l', 'Fill, unités au-delà du forfait', 'd', 'Accordées en cours de période, ' || _du_au(debut_periode_org(o.id, x.periode), fin_periode_org(o.id, x.periode)) || '.', 'q', (hf->>'quantite')::int, 'pu', round((hf->>'total')::numeric / (hf->>'quantite')::int, 2)))));
       end if;
-      if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r); end if;
+      if r ? 'num' and not r ? 'deja' then s := s || jsonb_build_array(r - 'emetteur' - 'client' - 'lignes'); end if;
     end loop;
   end loop;
   return s;

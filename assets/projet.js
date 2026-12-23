@@ -78,7 +78,7 @@
 
       var y = feuille("pj-n"); titre(y, "Votre accord", pub ? "signature ou bon de commande" : "une page, rien à imprimer");
       var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div");
-      if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en une page : SIRET, formule, puis le premier mois. Les unités arrivent dès le règlement.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/#ouverture"}, h("span", null, "Ouvrir mon espace"), fl())); }
+      if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en trois étapes, vos coordonnées y sont déjà. Vous réglez ensuite le premier mois, par carte ou par virement, et vos unités arrivent.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
       else {
         if(pub) f.appendChild(choix("mode", [["signature","Signer en ligne","Votre nom vaut signature"],["bon","Déposer un bon de commande","PDF ou image"]], mode, function(v){ mode = v; dessiner(); }));
         f.appendChild(champ("nom", "Votre nom", "Prénom et nom", D.contact !== D.structure ? D.contact : "", {auto:"name"}));

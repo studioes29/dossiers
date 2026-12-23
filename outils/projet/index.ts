@@ -3,6 +3,7 @@
 //   POST {action, jeton, …}  depuis la page du client : lire, accepter, fil, question, cadrage, relire, suivi
 //   POST ?cal                 depuis cal.com : réservation, report, annulation
 //   POST {action:"relever"}  (jeton pilote) : les réponses par mail rejoignent la conversation (courrier.ts)
+//   POST {action:"facturer_fill", organisation} (clé serveur, fonction « notifier ») : les factures réglées à joindre au mail des unités
 //   POST {action:"tournee"}  (jeton pilote) : alertes à Ewen, mails dus, paiements à confirmer, rappels internes
 // Un mail automatique ne part que si Ewen a validé son modèle dans Hors-champ (table projet_modele).
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
@@ -14,7 +15,7 @@ import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { identifiant } from "./identifiants.ts";
-import { ancre, acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
+import { ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -295,6 +296,24 @@ async function calcom(b: any) {
   return new Response("ok");
 }
 
+// ---- Fill : premier mois, chaque mois, unités en plus. La base dit quoi facturer (fill_facturer), ici le PDF, la fiche et l'envoi.
+// direct : l'appelant (fonction « notifier ») joint lui-même la facture au mail « Vos unités sont là », le client n'en reçoit qu'un.
+async function facturerFill(org: string | null, direct = false) {
+  const { error } = await sb.rpc("fill_facturer", { p_org: org }); if (error) throw new Error(error.message);
+  const { data } = await sb.rpc("fill_a_envoyer", { p_org: org }), jointes: any[] = [];
+  for (const x of (data ?? []) as any[]) try {
+    const d = await pdfFacture(x.id), p = { id: x.projet }, parti = () => sb.from("facture_emise").update({ envoyee_le: new Date().toISOString() }).eq("id", x.id), per = x.du ? ` du ${jourFr(x.du)} au ${jourFr(x.au)}` : "";
+    if (x.type === "collectivite") { await parti(); await noter(p, "facture_prete", "auto", `Facture ${x.num} prête, ${eur(x.montant)}${per} : à déposer sur Chorus Pro. Le PDF est joint.`); continue; }
+    const credit = x.payee_le && (x.quoi === "ouverture" || x.quoi === "unites" && !x.plus);
+    if (credit && direct) { await parti(); jointes.push({ name: d.nom, content: d.contenu }); await noter(p, "facture_mois", "client", `${x.quoi === "ouverture" ? "Premier mois réglé" : `${x.unites} unités achetées`}, ${eur(x.montant)}. Facture ${x.num} envoyée, unités créditées.`); continue; }
+    if (credit && Date.now() - Date.parse(x.cree) < 9e5) continue; // le mail des unités part au même moment avec elle ; sinon, celui-ci prend le relais
+    const { data: deja } = await sb.from("projet_mail").select("id").eq("projet_id", x.projet).eq("cle", "fill_facture").eq("corps->fac->>id", x.id).neq("statut", "annule").limit(1).maybeSingle(); if (deja) continue;
+    await sb.from("projet_mail").insert({ projet_id: x.projet, cle: "fill_facture", prevu: new Date().toISOString(), corps: { fac: x } });
+    await noter(p, "facture_mois", "auto", `Facture ${x.num} envoyée, ${eur(x.montant)}${per}${x.payee_le ? ", déjà réglée" : x.echeance ? `, à régler avant le ${jourFr(x.echeance)}` : ""}.`);
+  } catch (e) { console.error("facture Fill", x.num, e); }
+  return jointes;
+}
+
 async function tournee() {
   const bilan = { alertes: 0, mails: 0, attente: 0 };
   // 1. paiements dont le client n'est pas revenu sur la page
@@ -336,6 +355,7 @@ async function tournee() {
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
   }
+  await facturerFill(null).catch((e) => console.error("factures Fill", e));
   // PDF pas encore fabriqués (un avoir demandé dans Hors-champ, une coupure)
   const { data: np } = await sb.from("facture_emise").select("id").is("pdf", null).limit(10); for (const x of np ?? []) await pdfFacture(x.id).catch((e) => console.error("pdf facture", e));
   // 3. alertes à Ewen
@@ -361,12 +381,12 @@ async function tournee() {
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
     let jointe: any[] = []; if (/^(confirme|virement)$/.test(m.cle) && p.suivi?.accord?.nom && p.suivi.accord.mode !== "bon") try { const d = await pdfDe(p); jointe = [{ name: d.nom, content: d.contenu }]; } catch (e) { console.error("devis joint", e); }
     const Q: Record<string, string[]> = { virement: ["acompte", "commande"], confirme: p.suivi?.accord?.mode === "virement" ? [] : ["acompte", "commande", "echeance"], facture_a: ["acompte", "commande", "echeance"], facture: p.type_client === "public" ? [] : ["solde"], rappel_facture: ["solde", "total", "commande"], facture_mois: ["echeance", "suivi"], suivi: ["suivi"] };
-    const fj = [...p.factures].reverse().find((x: any) => (Q[m.cle] ?? []).includes(x.quoi)); if (fj) try { const d = await pdfFacture(fj.id); jointe.push({ name: d.nom, content: d.contenu }); } catch (e) { console.error("facture jointe", e); if (/^facture/.test(m.cle)) { await sb.from("projet_mail").update({ statut: "prevu" }).eq("id", m.id); continue; } }
-    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, headers: { "Message-ID": await identifiant(CLE, "m", m.id), ...(m.repond ? { "In-Reply-To": m.repond, References: m.repond } : {}) }, subject: (p.essai && !p.suivi?.message?.re ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
+    const fj = m.corps?.fac ? { id: m.corps.fac.id } : [...p.factures].reverse().find((x: any) => (Q[m.cle] ?? []).includes(x.quoi)); if (fj) try { const d = await pdfFacture(fj.id); jointe.push({ name: d.nom, content: d.contenu }); } catch (e) { console.error("facture jointe", e); if (/^facture|^fill_facture/.test(m.cle)) { await sb.from("projet_mail").update({ statut: "prevu" }).eq("id", m.id); continue; } }
+    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: m.corps?.fac?.email ?? p.email, name: m.corps?.fac?.contact ?? p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, headers: { "Message-ID": await identifiant(CLE, "m", m.id), ...(m.repond ? { "In-Reply-To": m.repond, References: m.repond } : {}) }, subject: (p.essai && !p.suivi?.message?.re ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
       if (fj) await sb.from("facture_emise").update({ envoyee_le: new Date().toISOString() }).eq("id", fj.id);
       if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
-      else if (def.auto || /relance/.test(m.cle)) await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
+      else if ((def.auto || /relance/.test(m.cle)) && m.cle !== "fill_facture") await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
     else { const t = (await r.text()).slice(0, 200); await sb.from("projet_mail").update({ statut: "erreur", erreur: t }).eq("id", m.id); await noter(p, "erreur", "auto", `Un mail n'est pas parti (${def.n.toLowerCase()}).`, { message: t }); } }
   return bilan;
 }
@@ -388,8 +408,9 @@ Deno.serve(async (req) => {
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {
     if (u.searchParams.has("cal")) return await calcom(b);
-    if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever" || b.action === "facturer_fill") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
+      if (b.action === "facturer_fill") return json({ jointes: /^[0-9a-f-]{36}$/.test(String(b.organisation ?? "")) ? await facturerFill(b.organisation, true) : [] });
       return json(b.action === "relever" ? await (await import("./courrier.ts")).relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
     return await page(req, b);
