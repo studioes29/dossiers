@@ -369,7 +369,8 @@ async function tournee() {
   const { data: mod } = await sb.from("projet_modele").select("cle, valide"), OK = new Set((mod ?? []).filter((x: any) => x.valide).map((x: any) => x.cle));
   const { data: dus } = await sb.from("projet_mail").select("*, projet(*)").eq("statut", "prevu").lte("prevu", new Date().toISOString()).order("prevu").limit(30);
   for (const m of dus ?? []) { const p = m.projet, def = (MAILS as any)[m.cle]; if (!def) { await sb.from("projet_mail").update({ statut: "erreur", erreur: "modèle inconnu" }).eq("id", m.id); continue; }
-    if (def.auto && !OK.has(m.cle)) { bilan.attente++; continue; }
+    // sur une commande d'essai, le mail part vers la boîte d'essai sans attendre la validation de son modèle
+    if (def.auto && !OK.has(m.cle) && !p.essai) { bilan.attente++; continue; }
     const { data: pris } = await sb.from("projet_mail").update({ statut: "envoi" }).eq("id", m.id).eq("statut", "prevu").select("id").maybeSingle(); if (!pris) continue;
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
     // le travail est allé plus vite que le calendrier : annoncer des dates déjà passées n'aurait pas de sens
