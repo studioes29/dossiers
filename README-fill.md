@@ -66,13 +66,20 @@ Les pièces d'un dossier sont habillées à l'identité actuelle du prospect, ja
 
 Relevé par la base, sans lecture de page : `select public.charte_demander('<id de la carte>', '<adresse du site>')` pour toutes les cartes à dossier de la fournée, puis 40 secondes plus tard `select public.charte_lire('<id de la carte>')`, qui rend {etat, logo, couleurs, police, source}. `source` « logo » ou « icône » : couleurs tirées des pixels du logo, sûres. « feuilles de style » : moins sûr, à ne garder que si elles concordent avec le nom ou le métier. Contrôles avant d'écrire `charte` : le nom du fichier du logo désigne bien leur logo (pas un label, un partenaire, une icône de réseau ni une image technique), sinon `charte` sans `logo` ; aucune couleur sûre : pas de `couleurs` (les pièces restent en noir et blanc) ; état « echec » : pas de `charte`.
 
-## Bon de commande (`<slug>/commande/`)
+## Bon de commande (`signer/`, et `<slug>/commande/` pour un cas à part)
 
-Copier `_modele-commande/index.html` dans `<slug>/commande/index.html`, puis écrire `<slug>/commande/data.json` (chiffré : `python3 outils/dossier.py ecrire <slug>/commande /tmp/commande.json --cle <clé du dossier>`, même clé que le dossier pour un seul lien à retenir).
+Validé le 23 décembre 2026. Styles et script : `assets/signer.css`, `assets/signer.js` ; PDF : `outils/pdf/` (voir son LISEZMOI).
 
-- `marque`, `titre`, `ref`, `fiche`, `public`, `date`, `expire`
-- `client` : {`nom`, `adresse`, `siret`, `mail`, `signataire`: {`nom`, `fonction`}} : nom, fonction et e-mail préremplissent le formulaire, le client n'a qu'à vérifier
-- `objet`, `lignes` : [{`l`, `detail`, `p`, `u`}], `total` : {`ponctuel`, `mensuel`}, `articles` : [{`t`, `texte`}], `annexe` : {`titre`, `texte`}
-- `cgv` (URL) et `cgvVersion` : la version est affichée sur le bon de commande et entre dans le texte signé
-- `signee` : {`date`, `nom`, `fonction`} reporté par Studio ES après signature : la commande s'affiche signée sur tous les appareils, sans proposer de la signer à nouveau (le navigateur du signataire garde aussi la signature en attendant)
-- Règlement : collectivité, facture mensuelle à terme échu sur Chorus Pro (mandat administratif) ; entreprise (et tout client privé), abonnement et Relais réglés à l'avance, chaque mois (ou chaque semaine pour un Relais à la semaine), au choix par virement automatique (virement permanent que le client programme depuis sa banque d'après la facture ou l'échéancier envoyé par Fill ; l'IBAN est sur la facture) ou par carte en ligne, avec le lien de paiement personnel indiqué sur chaque facture. Unités de la première période créditées au premier règlement (dès le paiement par carte, ou à réception du virement), qui fixe la date anniversaire de l’abonnement, puis à chaque date anniversaire. Sans article « Facturation » ou « Règlement », la page ajoute la mention qui convient. Aucun prélèvement ni mandat SEPA.
+**Cas courant : rien à créer.** Le bouton « Bon de commande » d'un dossier ouvre `signer/?d=<slug>&f=<formule>` (Relais : `&f=relais&s=<semaines>` ou `&m=<mois>`), suivi du même `#k=`. La page lit le `data.json` du dossier, prend le nom et la formule choisie, et se signe tout de suite. Elle utilise aussi, s'ils sont donnés dans le dossier, `client` : {`adresse`, `siret`, `mail`, `signataire`: {`nom`, `fonction`}}. Le SIRET manquant est demandé au client. La référence se déduit du dossier et de la formule.
+
+**Cas à part** (autres prix, précisions, durée négociée) : copier `_modele-commande/index.html` dans `<slug>/commande/index.html`, puis écrire `<slug>/commande/data.json` (chiffré : `python3 outils/dossier.py ecrire <slug>/commande /tmp/commande.json --cle <clé du dossier>`, même clé que le dossier). Le bouton du dossier mène alors à cette page.
+
+- `marque`, `ref`, `fiche`, `public`, `date`, `expire`
+- `client` : {`nom`, `adresse`, `siret`, `mail`, `signataire`: {`nom`, `fonction`}}
+- Abonnement : `formule` (`essentiel`, `regulier`, `soutenu`), `engagement` (6 par défaut). Relais : `formule: "relais"`, `duree` : {`semaines`} ou {`mois`}, `debut`. Prix, unités, étapes et conditions s'écrivent seuls, d'après l'offre de fill.studioes.fr. `precisions` : [{`t`, `texte`}] ajoute des conditions en tête.
+- Commande libre, sans `formule` : `objet`, `lignes` : [{`l`, `detail`, `p`, `u`}], `total` : {`ponctuel`, `mensuel`}, `articles` : [{`t`, `texte`}], `annexe` : {`titre`, `texte`}
+- `cgv` (URL) et `cgvVersion` (« 23 décembre 2026 » par défaut) : la version entre dans le texte signé. Les conditions affichées suivent fill.studioes.fr/conditions : modifier les deux ensemble, ainsi que `espace-src/src/ui/bon-de-commande.js` dans le dépôt fill.
+- `signee` : {`date`, `nom`, `fonction`} reporté après signature : la commande s'affiche signée sur tous les appareils.
+- `exemple: true` : rien n'est envoyé.
+- Règlement : collectivité, facture mensuelle à terme échu sur Chorus Pro ; entreprise, réglé à l'avance, par virement ou par carte. La page écrit la mention qui convient. Jamais d'IBAN ici, aucun prélèvement.
+- La signature envoie à la fonction `formulaire` : nom, fonction, date et heure, référence, empreinte du texte et image du tracé ; le client reçoit la confirmation.

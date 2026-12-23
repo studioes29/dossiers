@@ -1,7 +1,7 @@
 # Dossiers
 
 Dossiers de prospection et pages client de Studio ES (photographie, sites, outils et applications) et de Fill (communication courante), publiés sur https://dossiers.studioes.fr/.
-Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `_modele-commande/`.
+Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `signer/` et `_modele-commande/`.
 
 ## Règle de publication
 
@@ -57,7 +57,7 @@ Enveloppe écrite dans `data.json` :
 {"v": 1, "enc": "AES-GCM", "expire": "2026-12-14", "iv": "<base64url, 12 octets>", "ct": "<base64url, texte chiffré et étiquette>"}
 ```
 
-`expire` reste en clair pour la suppression automatique. Les pages (`dossier.js`, `fill-dossier.js`, `commande.js`) lisent la clé après `#k=` au chargement, la gardent en mémoire et déchiffrent avec WebCrypto ; sans clé ou avec une mauvaise clé, elles affichent « Lien incomplet : utilisez le lien reçu par e-mail. ». Un `data.json` en clair continue de s'afficher. Les raccourcis internes (pistes, « Composer votre offre ») font défiler la page sans réécrire le `#`.
+`expire` reste en clair pour la suppression automatique. Les pages (`dossier.js`, `fill-dossier.js`, `signer.js`) lisent la clé après `#k=` au chargement, la gardent en mémoire et déchiffrent avec WebCrypto ; sans clé ou avec une mauvaise clé, elles affichent « Lien incomplet : utilisez le lien reçu par e-mail. ». Un `data.json` en clair continue de s'afficher. Les raccourcis internes (pistes, « Composer votre offre ») font défiler la page sans réécrire le `#`.
 
 ## Commande en ligne (`commander/`)
 
