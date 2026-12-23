@@ -1,7 +1,7 @@
 // Le devis en PDF, une page A4 : même dessin que le devis de l'espace Fill. Fabriqué ici plutôt qu'imprimé par le
 // navigateur, qui décale ou rogne la page selon les appareils. Sert à la page du client et aux mails de confirmation.
 import { papier, typo } from "./papier-pdf.js";
-import { acompteDe, jourFr } from "./mails.js";
+import { acompteDe, jourFr, soireeDe } from "./mails.js";
 const W = 210, H = 297;
 export const siretFr = (s) => "SIRET " + String(s).replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, "$1\u00a0$2\u00a0$3\u00a0$4");
 export const heureFr = (d) => d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ").replace(/(\d\d):(\d\d)$/, "$1\u00a0h\u00a0$2") : "";
@@ -13,8 +13,8 @@ export async function devisPdf(P, pdf, fontkit) {
   const total = Number(d.total) || 0, mens = Number(d.mensuel) || 0;
   tete({ qui: P.structure || P.contact || "", sous: [P.contact !== P.structure ? P.contact : "", P.siret ? siretFr(P.siret) : P.adresse].filter(Boolean).join("\n"), date: jourFr(d.date, 1), num: String(d.num ?? ""), titre: "Devis" });
 
-  const acompte = acompteDe({ ...P, devis: d }), moisF = F && !total;
-  const regl = pub ? (moisF ? "Facture à la fin de chaque mois, sur Chorus Pro, à 30 jours." : "Facture après la livraison, sur Chorus Pro, à 30 jours.") : F ? `Premier règlement de ${prixT(acompte)} à la commande.` : A?.fois ? `${A.fois} mensualités sans frais, par carte.` : `Acompte de 30 %, ${prixT(acompte)}, à la commande. Solde de ${prixT(total - acompte)} à la livraison, sous 15 jours.`;
+  const acompte = acompteDe({ ...P, devis: d }), moisF = F && !total, so = A?.fois ? null : soireeDe({ ...P, devis: d }), solde = Math.round((total - acompte - (so?.reste ?? 0)) * 100) / 100;
+  const regl = pub ? (moisF ? "Facture à la fin de chaque mois, sur Chorus Pro, à 30 jours." : "Facture après la livraison, sur Chorus Pro, à 30 jours.") : F ? `Premier règlement de ${prixT(acompte)} à la commande.` : A?.fois ? `${A.fois} mensualités sans frais, par carte.` : `Acompte de 30 %, ${prixT(acompte)}, à la commande. Solde de ${prixT(solde)} à la livraison, sous 15 jours.${so ? ` ${so.n > 1 ? "Soirées" : "Soirée"} photo : ${prixT(so.reste)} après la prise de vue.` : ""}`;
   const HB = 49; let y = offres((d.lignes ?? []).map((l) => ({ l: l.l, d: l.d, q: l.q || 1, m: l.p * (l.q || 1), mois: l.mois })), 85);
   y = totaux([...(total ? [["Total", prixT(total), true]] : []), ...(mens ? [[total ? "Puis, chaque mois" : "Total par mois", prixT(mens), !total]] : [])].slice(0, 2), y, regl); y += 5;
 

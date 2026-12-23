@@ -12,7 +12,7 @@ import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
-import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soldeDe, suiviDe } from "./mails.js";
+import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -57,10 +57,12 @@ const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut:
 
 // ce que la page du client a le droit de connaître
 const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom").eq("projet_id", id).eq("genre", "jointe").order("cree")).data ?? [];
+// la saison et ses soirées photo : deux pages, reliées l'une à l'autre
+const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc !== "saison") return []; const q = sb.from("projet").select("jeton, objet, proc, suivi"), { data } = par ? await q.eq("id", par) : await q.eq("suivi->>parent", p.id).order("cree"); return (data ?? []).map((x: any) => ({ jeton: x.jeton, objet: x.objet ?? objetDe(x), date: x.suivi?.date ?? null, proc: x.proc })); };
 const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; await facturesDe(p); return { factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: await joints(p.id),
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null } }; };
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: await liees(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, parent: !!s.parent } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -156,6 +158,7 @@ async function page(req: Request, b: any) {
   }
   if (action === "pdf") {
     if (!f.has("devis")) return json({ erreur: "Ce devis n'est pas encore prêt." }, 409);
+    if (p.suivi?.parent) return json({ erreur: "Le devis est sur la page de votre saison." }, 409);
     try { return json(await pdfDe(p)); } catch (e) { console.error("pdf", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
   }
   if (action === "facture") {
