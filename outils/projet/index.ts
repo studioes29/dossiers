@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
     const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
-    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets, mini, chemin").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null),chemin.not.is.null").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets, mini, chemin").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null),and(genre.eq.apercu,projet_id.not.is.null),chemin.not.is.null").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
     if (x.chemin) { // un gros fichier : une adresse signée, valable une heure, à chaque ouverture
       const zip = !/pdf$/.test(x.mime), nomF = `${String(x.nom).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}${/\.[a-z0-9]{2,4}$/i.exec(x.chemin)?.[0] ?? ""}`;
       const { data: l } = await sb.storage.from("fichiers").createSignedUrl(x.chemin, 3600, zip || tele ? { download: nomF } : undefined); if (!l?.signedUrl) return new Response("Introuvable", { status: 404 });
