@@ -127,9 +127,13 @@ async function confirmerSuivi(p: P, session: string) {
 
 // chaque prélèvement suivant (mensualité ou suivi), annoncé par le webhook Stripe : une facture réglée, envoyée au client
 async function prelevement(b: any) {
-  const { data: p } = await sb.from("projet").select("*").eq("id", String(b.projet ?? "")).maybeSingle(); if (!p) return { ok: false };
+  const uuid = (x: unknown) => /^[0-9a-f-]{36}$/.test(String(x ?? "")) ? String(x) : null; let id = uuid(b.projet), p: P = null;
+  // un site « déjà fait » commandé en ligne : sa fiche se retrouve par la commande
+  if (id) p = (await sb.from("projet").select("*").eq("id", id).maybeSingle()).data;
+  else if (uuid(b.acompte)) { const { data: c } = await sb.from("site_commande").select("id").eq("acompte_id", uuid(b.acompte)).maybeSingle(); if (c) p = (await sb.from("projet").select("*").eq("ref", `site:${c.id}`).maybeSingle()).data; }
+  if (!p) return { ok: false };
   const M = Math.round(Number(b.montant) * 100) / 100, ref = net(b.facture, 80); if (!(M > 0) || !/^in_[A-Za-z0-9]+$/.test(ref)) return { ok: false };
-  const fois = Number(p.suivi?.accord?.fois ?? 0), mens = fois ? Math.floor(Number(p.devis.total) * 100 / fois) / 100 : 0, { data: deja } = await sb.from("facture_emise").select("cle").eq("projet_id", p.id).eq("quoi", "echeance"), n = (deja ?? []).filter((x: any) => !x.cle.endsWith(ref)).length + 1;
+  const f0 = Number(p.suivi?.accord?.fois ?? p.champs?.fois ?? 0), fois = f0 > 1 ? f0 : 0, mens = fois ? Math.floor(Number(p.devis.total) * 100 / fois) / 100 : 0, { data: deja } = await sb.from("facture_emise").select("cle").eq("projet_id", p.id).eq("quoi", "echeance"), n = (deja ?? []).filter((x: any) => !x.cle.endsWith(ref)).length + 1;
   const f = await emettre(p, fois && n <= fois && M >= mens ? "echeance" : "suivi", { payee_le: new Date().toISOString(), montant: M, n, fois, mens, suffixe: ref });
   if (!f || f.deja) return { ok: !!f };
   await sb.from("projet_mail").insert({ projet_id: p.id, cle: "facture_mois", prevu: new Date().toISOString() });
@@ -296,6 +300,10 @@ async function tournee() {
     const vir = p.suivi?.accord?.mode === "virement", pubc = p.type_client === "public", d0 = vir ? "accord" : "acompte";
     if (!pubc && a(d0) && p.suivi?.accord && !a("facture_a") && age(d0) > .2 && age(d0) < 24 * 60 && (vir || p.suivi?.paye)) try { const n = Number(p.suivi.accord.fois ?? 0), paye = p.suivi?.paye && !vir ? { payee_le: p.suivi.paye_le ?? a(d0).le, montant: p.suivi.paye, n: 1, fois: n, mens: n > 1 ? Math.floor(Number(p.devis.total) * 100 / n) / 100 : 0, suffixe: n > 1 ? "1" : "" } : vir && a("acompte") ? { payee_le: a("acompte").le, moyen: "virement" } : {};
       const fac = await emettre(p, n > 1 && !vir ? "echeance" : p.marque === "fill" ? "commande" : "acompte", paye); if (fac && await prevoirUne(p, "facture_a")) { await noter(p, "facture_a", "auto", `Facture ${fac.num} envoyée, ${eur(fac.montant)}.`); } } catch (e) { console.error("facture", e); }
+    // site « déjà fait », payé en ligne en une ou plusieurs fois
+    if (p.proc === "pret" && a("acompte") && !p.suivi?.accord && !a("facture_a") && age("acompte") > .2 && age("acompte") < 24 * 60) try { const f0 = Number(p.champs?.fois ?? 1), T = Number(p.devis?.total) || 0, m = Number(p.devis?.mensuel) || 0, mens = f0 > 1 ? Math.floor(T * 100 / f0) / 100 : 0;
+      const fac = await emettre(p, f0 > 1 ? "echeance" : "commande", { payee_le: a("acompte").le, montant: Math.round((mens + m) * 100) / 100, n: 1, fois: f0, mens, suffixe: f0 > 1 ? "1" : "" });
+      if (fac) { p.suivi = { ...p.suivi, paye: Number(fac.montant) }; await suivre(p, { paye: Number(fac.montant) }); if (await prevoirUne(p, "facture_a")) await noter(p, "facture_a", "auto", `Facture ${fac.num} envoyée, ${eur(fac.montant)}.`); } } catch (e) { console.error("facture", e); }
     if (a("livraison") && !a("facture") && !a("facture_prete") && age("livraison") < 24 * 60 && soldeDe(p) > 0 && (p.marque !== "fill" || Number(p.devis?.total)) && (pubc || a("acompte"))) try {
       const fac = await emettre(p, pubc ? "total" : "solde");
       if (fac && pubc) await noter(p, "facture_prete", "auto", `Facture ${fac.num} prête, ${eur(fac.montant)} : à déposer sur Chorus Pro. Le PDF est joint.`);

@@ -16,7 +16,7 @@ export const objetDe = (P) => P.objet || OBJETS[P.proc] || "votre projet";
 export const acompteDe = (P) => P.marque === "fill" ? Number(P.devis?.total ?? 0) + Number(P.devis?.mensuel ?? 0) : Math.round(Number(P.devis?.total ?? 0) * 30) / 100;
 // rien à solder quand les mensualités ou Fill sont déjà réglés par carte ; une collectivité règle le tout après la livraison
 const parMois = (P) => P.marque === "fill" && !Number(P.devis?.total) && Number(P.devis?.mensuel) > 0;
-export const soldeDe = (P) => { const pub = P.type_client === "public", t = Number(P.devis?.total ?? 0), m = Number(P.devis?.mensuel ?? 0); if (!pub && (P.marque === "fill" || P.suivi?.accord?.fois)) return 0; return Math.round((pub ? (P.marque === "fill" && !t ? m : t) : t - acompteDe(P)) * 100) / 100; };
+export const soldeDe = (P) => { if (P.proc === "pret") return 0; const pub = P.type_client === "public", t = Number(P.devis?.total ?? 0), m = Number(P.devis?.mensuel ?? 0); if (!pub && (P.marque === "fill" || P.suivi?.accord?.fois)) return 0; return Math.round((pub ? (P.marque === "fill" && !t ? m : t) : t - acompteDe(P)) * 100) / 100; };
 const lignesDevis = (P) => { const d = P.devis ?? {}, l = (d.lignes ?? []).map((x) => [ech(x.l), (x.des ? "dès " : "") + eur(x.p * (x.q || 1)) + (x.mois ? " par mois" : "")]); if ((d.lignes ?? []).filter((x) => !x.mois).length > 1) l.push(["Total", ((d.lignes ?? []).some((x) => x.des && !x.mois) ? "dès " : "") + eur(d.total)]); return l; };
 const lien = (P, a) => `${PAGE}${a ? "?" + a : ""}#${P.jeton ?? "exemple"}`;
 const pub = (P) => P.type_client === "public";
