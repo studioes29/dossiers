@@ -352,6 +352,8 @@ async function tournee() {
     if (def.auto && !OK.has(m.cle)) { bilan.attente++; continue; }
     const { data: pris } = await sb.from("projet_mail").update({ statut: "envoi" }).eq("id", m.id).eq("statut", "prevu").select("id").maybeSingle(); if (!pris) continue;
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
+    // le travail est allé plus vite que le calendrier : annoncer des dates déjà passées n'aurait pas de sens
+    if (m.cle === "calendrier") { const F = await faits(p.id); if (F.has("brochure_ok") || F.has("bat") || F.has("livraison")) { await sb.from("projet_mail").update({ statut: "annule", erreur: "déjà dépassé par l'avancement" }).eq("id", m.id); await suivre(p, { calendrier_part: null }); continue; } }
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
     if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
     if (m.corps) { p.suivi = { ...p.suivi, message: m.corps }; if (!m.corps.objet && m.repond) { const { data: q } = await sb.from("projet_evenement").select("detail").eq("projet_id", p.id).eq("cle", "question").eq("detail->>mid", m.repond).limit(1).maybeSingle(); if (q?.detail?.sujet) p.suivi.message = { ...m.corps, re: q.detail.sujet }; } }

@@ -91,3 +91,4 @@
 @media (prefers-reduced-motion:reduce){.pj-fil .neuf{animation:none}}
 .pj .pj-co textarea:focus-visible{outline:none}.pj-fil .moi{justify-self:start}
 .pj .pj-cv .pj-m{text-wrap:balance}
+.pj:has(.pj-co textarea:focus) .pj-br{display:none}#message{scroll-margin-top:8px}

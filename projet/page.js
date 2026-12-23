@@ -19,5 +19,8 @@
       PageProjet.rendre(app, d, api); entrer(); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
     }, function(){ mot("Un instant", "La page ne répond pas. Rechargez-la, ou écrivez à contact@studioes.fr."); });
   }
+  /* le navigateur garde parfois une ancienne page une dizaine de minutes : si une plus récente existe, elle s'ouvre toute seule, une fois */
+  (function(){ var vs = function(t){ return (t.match(/\?v=\d+/g) || []).join(); }, ici = vs([].map.call(document.querySelectorAll("link[rel=stylesheet],script[src]"), function(e){ return e.getAttribute("href") || e.getAttribute("src"); }).join(" "));
+    fetch(location.pathname + location.search, {cache:"no-cache"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){ var n = vs(t), a = document.activeElement; if(!n || n === ici || a && /^(INPUT|TEXTAREA)$/.test(a.tagName) || document.querySelector(".rx")) return; try{ if(sessionStorage.getItem("pj-maj") === n) return; sessionStorage.setItem("pj-maj", n); }catch(e){ return; } location.reload(); }, function(){}); })();
   if(!jeton) mot("Lien incomplet", "Utilisez le lien reçu par e-mail."); else ouvrir(0);
 })();
