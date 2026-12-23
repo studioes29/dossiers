@@ -63,14 +63,16 @@ var sr=$("sr");
 var MA="mailto:contact@studioes.fr?subject=",SIG="../signer/?d="+(location.pathname.split("/").filter(Boolean)[0]||"")+"&",lien=function(o,quoi,t,q){var c=function(v){return MA+encodeURIComponent(o+", "+D.nom)+"&body="+encodeURIComponent("Bonjour,\n\nNous souhaitons "+v+(REL?" pour un relais de "+quoi+" (":" pour la formule "+quoi+" (")+String(t).replace(/(\d)(?=\d{3}$)/,"$1 ")+" €"+(REL?"":" par mois")+").\n\n")};$("oui").href=c("un devis");var b=$("bcb");if(b&&!b.dataset.ok)b.href=SIG+q+(CLE?"#k="+CLE:"")};
 var DU=[["2 semaines",2,0],["3 semaines",3,0],["1 mois",0,1],["2 mois",0,2],["3 mois",0,3],["4 mois",0,4],["6 mois",0,6]];
 var prixRelais=function(){var d=DU[sr.value],t=d[1]?d[1]*R.prix_semaine:d[2]*R.prix_mois,W=sr.parentNode.offsetWidth,x=44+(W-88)*sr.value/6;$("so").textContent=d[0].replace(" ",NB);$("st").textContent=eur(t);
- $("sx").innerHTML=(d[1]?d[1]+NB+"semaines à"+NB+eur(R.prix_semaine)+NB+"€":d[2]>1?d[2]+NB+"mois à"+NB+eur(R.prix_mois)+NB+"€":"Ou "+eur(R.prix_semaine)+NB+"€ la semaine")+", passation comprise.<br>Départ sous 24"+NB+"h après votre accord.";
+ $("sx").innerHTML=(d[1]?d[1]+NB+"semaines à"+NB+eur(R.prix_semaine)+NB+"€":d[2]>1?d[2]+NB+"mois à"+NB+eur(R.prix_mois)+NB+"€":"Ou "+eur(R.prix_semaine)+NB+"€ la semaine")+", passation"+NB+"comprise.<br>Départ sous 24"+NB+"h après votre accord.";
  $("po").style.setProperty("--px",x+"px");$("po").style.setProperty("--py",yc(x,768,96)+"px");sr.setAttribute("aria-valuetext",d[0]);
  lien("Relais",d[0],t,"f=relais&"+(d[1]?"s="+d[1]:"m="+d[2]))};
 var prixAnnee=function(){var f=OF[sr.value],W=sr.parentNode.offsetWidth,g=innerWidth<900?56:Math.max(104,(W-1240)/2+24),x=g+(W-2*g)*sr.value/2,r=f.unites-BES;$("so").textContent=f.nom;document.querySelectorAll(".fo button").forEach(function(b,i){b.setAttribute("aria-pressed",i==sr.value)});$("st").textContent=eur(f.prix);
  $("sx").innerHTML="<b>"+f.unites+NB+"unités par"+NB+"mois.</b> "+ty(r<0?"Votre mois "+deM+" en demande "+BES+", il en manquerait "+(-r)+".":f===ref&&r<3?"Votre mois "+deM+" y tient en entier.":"Votre mois "+deM+", et en plus "+((D.fourni||{})[f.id]||r+" unités pour d’autres supports")+".")+"<br>"+ty(f.plus);
  $("po").style.setProperty("--px",x+"px");$("po").style.setProperty("--py",yc(x,768,96)+"px");sr.setAttribute("aria-valuetext",f.nom+", "+f.prix+" euros par mois");
  lien("Formule "+f.nom,f.nom,f.prix,"f="+f.id)};
-var prix=REL?prixRelais:prixAnnee;
+/* taille du prix : la plus grande qui tienne dans sa colonne ; tous les montants à trois et quatre chiffres gardent la même */
+var tailler=function(){var t=document.querySelector("#prix .tt"),b=t.parentNode,s=$("st"),v=s.textContent,r=document.createRange(),l=function(x){s.textContent=x;r.selectNodeContents(t);return r.getBoundingClientRect().width};t.style.fontSize="";var z=parseFloat(getComputedStyle(t).fontSize),w=b.clientWidth;t.style.fontSize="100px";var a=l("0"+NB+"000"),c=Math.max(a,l(v));s.textContent=v;t.style.fontSize=Math.floor(Math.min(z,w/c*100))+"px";b.style.minHeight=Math.floor(Math.min(z,w/a*100)*.76)+"px"};
+var prix=function(){(REL?prixRelais:prixAnnee)();tailler()};if(document.fonts&&document.fonts.ready)document.fonts.ready.then(tailler);
 sr.addEventListener("input",prix);
 if(!REL)document.querySelector(".fo").addEventListener("click",function(e){var b=e.target.closest("[data-f]");if(b){sr.value=b.dataset.f;prix()}});
 /* un bon de commande existe : on le signe en ligne */
