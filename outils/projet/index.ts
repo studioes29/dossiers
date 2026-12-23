@@ -7,6 +7,9 @@
 import { envoyerSmtp } from "https://raw.githubusercontent.com/studioes29/fill/9b1d63fcc724505199a78f6c3ada8a5998a35042/supabase/functions/_partage/smtp.ts";
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import * as PDF from "npm:pdf-lib@1.17.1";
+import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
+import { devisPdf } from "./devis-pdf.js";
 import { acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
@@ -25,6 +28,9 @@ type P = any;
 const CGV: Record<string, string> = { studio: "2026-12-20", fill: "2026-11-13" };
 const empreinte = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((o) => o.toString(16).padStart(2, "0")).join("");
 const courte = (h: unknown) => h ? String(h).slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ") : null;
+
+const enB64 = (o: Uint8Array) => { let t = ""; for (let i = 0; i < o.length; i += 8192) t += String.fromCharCode(...o.subarray(i, i + 8192)); return btoa(t); };
+const pdfDe = async (p: P) => { const r = await devisPdf(p, PDF, (fontkit as any).default ?? fontkit); return { nom: r.nom, contenu: enB64(r.octets) }; };
 
 const noter = (p: P, cle: string, qui: string, texte: string, detail: unknown = {}, alerte = true) => sb.rpc("projet_noter", { p: p.id, p_cle: cle, p_qui: qui, p_texte: texte, p_detail: detail, p_alerte: alerte });
 const faits = async (id: string) => new Set(((await sb.from("projet_evenement").select("cle").eq("projet_id", id)).data ?? []).map((x: any) => x.cle));
@@ -114,6 +120,10 @@ async function page(req: Request, b: any) {
     if (b.session) { try { await confirmer(p, String(b.session)); } catch (e) { console.error("paiement", e); } return rendre(); }
     if (f.has("devis") && !f.has("devis_vu") && !b.moi) { await noter(p, "devis_vu", "client", "Devis ouvert."); f.add("devis_vu"); }
     return json(await vue(p, f));
+  }
+  if (action === "pdf") {
+    if (!f.has("devis")) return json({ erreur: "Ce devis n'est pas encore prêt." }, 409);
+    try { return json(await pdfDe(p)); } catch (e) { console.error("pdf", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
   }
   if (action === "question") {
     const t = net(b.texte, 3000); if (t.length < 2) return json({ erreur: "Écrivez votre question." }, 400);
@@ -277,7 +287,8 @@ async function tournee() {
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
     if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
-    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, subject: (p.essai ? "[Essai] " : "") + c.objet, htmlContent: c.html });
+    let jointe: any[] = []; if (/^(confirme|virement)$/.test(m.cle) && p.suivi?.accord?.nom && p.suivi.accord.mode !== "bon") try { const d = await pdfDe(p); jointe = [{ name: d.nom, content: d.contenu }]; } catch (e) { console.error("devis joint", e); }
+    const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: p.email, name: p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, subject: (p.essai ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
       if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
       else if (def.auto || /relance/.test(m.cle)) await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }

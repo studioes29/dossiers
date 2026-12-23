@@ -36,9 +36,8 @@ const photo = (P) => P.proc === "photo" || P.proc === "festival";
 const enSite = (P) => P.proc === "site" || P.proc === "pret";
 const quandOu = (P) => [...(P.suivi?.date ? [["Quand", ech(maj(jourLong(P.suivi.date)))]] : []), ...(P.suivi?.lieu ? [["Où", ech(P.suivi.lieu)]] : [])];
 
-// ce que le client a signé en ligne, rappelé dans sa confirmation (accusé de réception de la commande)
-const signature = (P) => { const a = P.suivi?.accord; if (!a?.nom || a.mode === "bon") return []; const le = a.le ? new Date(a.le).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ").replace(/(\d\d):(\d\d)$/, "$1\u00a0h\u00a0$2") : "";
-  return [`Devis n° ${ech(num(P))} signé en ligne par ${ech(a.nom)}${le ? `, le ${le}` : ""}, avec les <a href="${F(P) ? "https://fill.studioes.fr/conditions/" : "https://studioes.fr/conditions/"}">conditions générales</a>${typeof a.cgv === "string" ? ` du ${jourFr(a.cgv, 1)}` : ""}. Le devis signé s’enregistre en PDF depuis votre page.`]; };
+// le devis signé en ligne part en pièce jointe de la confirmation (voir devis-pdf.js)
+const signature = (P) => { const a = P.suivi?.accord; if (!a?.nom || a.mode === "bon") return []; return [`Votre devis signé est en pièce jointe. Nos <a href="${F(P) ? "https://fill.studioes.fr/conditions/" : "https://studioes.fr/conditions/"}">conditions générales</a> se lisent en ligne.`]; };
 
 // n : nom affiché dans Hors-champ ; auto : part sans geste d'Ewen, donc seulement une fois le modèle validé.
 // Chaque mail s'ouvre par « Bonjour Camille, » et se ferme par « À très vite, » avant la signature (voir gabarit.js).

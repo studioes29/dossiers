@@ -38,7 +38,7 @@
   function svg(b, d, c){ var x = document.createElementNS("http://www.w3.org/2000/svg", "svg"); x.setAttribute("viewBox", b); x.setAttribute("aria-hidden", "true"); if(c) x.setAttribute("class", c); x.innerHTML = d; return x; }
   function fl(){ return svg("0 0 24 24", '<path d="M5 12h14M13 6l6 6-6 6"/>', "pj-i"); }
   function ok(){ return svg("0 0 24 24", '<path d="M4 12.5l5 5L20 6.5"/>', "pj-i"); }
-  function logo(m){ return m === "fill" ? svg("18 60 1360 645", '<g fill="#1A1A1A"><path d="M100 700V262C100 158 168 90 274 90H300V214H282C246 214 224 236 224 274V700Z"/><rect x="18" y="330" width="282" height="104" rx="8"/><rect x="360" y="330" width="124" height="370" rx="8"/><circle cx="422" cy="178" r="72"/></g><g fill="none" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"><path stroke="#F8F5F2" d="M560 655C590 540 672 260 732 144C762 74 854 59 860 120C866 234 800 400 660 570C630 620 640 668 710 664C750 662 763 640 788 600"/><path stroke="#FF8A6B" d="M788 600C818 540 900 260 960 144C990 74 1082 59 1088 120C1094 234 1028 400 888 570C858 620 868 668 938 664C1038 660 1088 615 1188 612C1258 610 1288 600 1318 575"/></g>', "pj-lf")
+  function logo(m){ return m === "fill" ? svg("18 60 1360 645", '<g fill="#1A1A1A"><path d="M100 700V262C100 158 168 90 274 90H300V214H282C246 214 224 236 224 274V700Z"/><rect x="18" y="330" width="282" height="104" rx="8"/><rect x="360" y="330" width="124" height="370" rx="8"/><circle cx="422" cy="178" r="72"/></g><g fill="none" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"><path stroke="#A78FF7" d="M560 655C590 540 672 260 732 144C762 74 854 59 860 120C866 234 800 400 660 570C630 620 640 668 710 664C750 662 763 640 788 600"/><path stroke="#FF8A6B" d="M788 600C818 540 900 260 960 144C990 74 1082 59 1088 120C1094 234 1028 400 888 570C858 620 868 668 938 664C1038 660 1088 615 1188 612C1258 610 1288 600 1318 575"/></g>', "pj-lf")
     : svg("101 57 98 186", '<path fill="currentColor" fill-rule="evenodd" d="M103.01,59.34h93.97v181.31h-93.97V59.34ZM195.66,60.67h-91.32v178.78h91.32V60.67Z"/><polygon fill="currentColor" points="179.42 76.92 179.42 158.43 136.95 158.43 136.95 174.56 179.42 174.56 179.42 223.32 120.58 223.32 120.58 207.07 163.05 207.07 163.05 190.93 120.58 190.93 120.58 142.05 163.05 142.05 163.05 125.92 120.7 125.92 120.58 109.55 163.05 109.55 163.05 93.3 120.58 93.3 120.58 76.92 179.42 76.92"/>', "pj-le"); }
 
   function rendre(racine, D, api){
@@ -57,7 +57,7 @@
     function choix(nom, L, on, change){ var g = h("div", {c:"pj-o", role:"radiogroup"}); L.forEach(function(x, n){ var i = h("input", {type:"radio", name:nom, value:x[0], checked:x[0] === on || null}); i.checked = x[0] === on; i.addEventListener("change", function(){ if(change) change(x[0]); }); g.appendChild(h("label", null, i, h("span", null, h("b", null, x[1]), x[2] ? h("small", null, x[2]) : null))); }); return g; }
 
     if(!ferme) vueDevis(); else if(D.signe) vueSigne(); else vueProjet();
-    if(!(ferme && D.signe)) question(); pied(); papier();
+    if(!(ferme && D.signe)) question(); pied();
 
     function lignes(x){ var ul = h("ul", {c:"pj-l"}); (dv.lignes || []).forEach(function(l){ ul.appendChild(h("li", null, h("span", null, l.l), h("b", null, eur(l.p * (l.q || 1)), l.mois ? h("small", null, " par mois") : null), l.d ? h("small", {c:"pj-de"}, l.d) : null)); }); x.appendChild(ul); }
 
@@ -65,7 +65,7 @@
       var x = feuille("pj-1"); haut(x, dv.num ? "N° " + dv.num : ""); titre(x, F ? "Votre proposition" : "Votre devis", "pour " + D.objet, "h1");
       x.appendChild(h("p", {c:"pj-g"}, eur(dv.total || dv.mensuel), !dv.total && dv.mensuel ? h("small", null, "par mois") : null)); lignes(x);
       x.appendChild(h("p", {c:"pj-m"}, "Préparé" + (dv.date ? " le " + jour(dv.date, 1) : "") + " pour " + (D.structure || D.contact || "vous") + ". " + (dv.jusquau ? "Valable jusqu'au " + jour(dv.jusquau) + ". " : "Valable 30 jours. ") + "TVA non applicable, art. 293 B du CGI. Ewen Soupault, entrepreneur individuel, SIRET 834 922 486 00016."));
-      if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:imprimer}, "Enregistrer en PDF"));
+      if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, "Enregistrer en PDF"));
 
       var y = feuille("pj-n"); titre(y, "Votre accord", pub ? "signature ou bon de commande" : "une page, rien à imprimer");
       var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div");
@@ -100,7 +100,7 @@
         if(part) w.appendChild(h("label", {c:"pj-v"}, h("input", {type:"checkbox", name:"anticipe"}), h("span", null, "Je demande que la prestation commence avant la fin du délai de rétractation de 14 jours, et reconnais que je ne pourrai plus me rétracter une fois la prestation pleinement exécutée.")));
         w.appendChild(h("p", {c:"pj-si"}, h("small", null, "Bon pour accord"), h("em", null, v.nom.trim())));
         w.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); w.appendChild(bt);
-        w.appendChild(h("p", {c:"pj-m"}, "Ce bouton vaut signature du devis et engage la commande. La date, l'heure et l'adresse IP sont enregistrées avec le devis signé, à titre de preuve. Un récapitulatif vous est envoyé par mail."));
+        w.appendChild(h("p", {c:"pj-m"}, "Signer en ligne vaut signature du devis. Vous le recevez signé, par mail."));
         w.appendChild(h("button", {c:"pj-t", type:"button", onclick:function(){ retour(); }}, "Modifier"));
         function retour(r){ y.textContent = ""; titre(y, "Votre accord", pub ? "signature ou bon de commande" : "une page, rien à imprimer"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
         w.addEventListener("submit", function(ev){ ev.preventDefault(); if(!w.elements.cgv.checked) return erreur(w, {erreur:"Cochez la case pour accepter le devis et les conditions générales.", champ:"cgv"}); v.cgv = true; if(part) v.anticipe = w.elements.anticipe.checked;
@@ -118,8 +118,8 @@
     function vueSigne(){
       var A = s.accord || {}, vir = A.mode === "virement", x = feuille("pj-1 pj-sg"), pr = String(A.nom || "").trim().split(/\s+/)[0], bon = A.mode === "bon"; haut(x, D.structure || "");
       x.appendChild(h("span", {c:"pj-ok1"}, ok())); titre(x, bon ? "C'est enregistré" : "C'est signé", pr ? "merci, " + pr : "merci", "h1");
-      x.appendChild(h("p", {c:"pj-p"}, (bon ? "Votre bon de commande pour le devis n° " : "Le devis n° ") + (dv.num || "") + (bon ? " est reçu" : " est signé") + (A.le ? ", le " + heure(A.le) : "") + "." + (s.paye ? " Votre règlement de " + eur(s.paye) + " est bien reçu." : "") + (D.email ? " La confirmation part à " + D.email + "." : "")));
-      if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:imprimer}, bon ? "Enregistrer le devis" : "Enregistrer le devis signé"));
+      x.appendChild(h("p", {c:"pj-p"}, (bon ? "Votre bon de commande pour le devis n° " : "Le devis n° ") + (dv.num || "") + (bon ? " est reçu" : " est signé") + (A.le ? ", le " + heure(A.le) : "") + "." + (s.paye ? " Votre règlement de " + eur(s.paye) + " est bien reçu." : "") + (D.email ? " Vous le recevez par mail à " + D.email + "." : "")));
+      if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, bon ? "Enregistrer le devis" : "Enregistrer le devis signé"));
       var y = feuille("pj-n pj-sg"), D3 = {site:"La première version arrive ici, et le site est en ligne sous dix jours une fois vos éléments reçus.", pret:"Votre site est ajusté puis mis en ligne.", photo:vir ? "Votre date est réservée. Vous recevez le déroulé une semaine avant." : "Votre date est réservée. Vous recevez le déroulé une semaine avant.", saison:"Votre calendrier arrive le lendemain de vos réponses.", outil:"Vous essayez un premier écran avant la suite.", audit:"Les dates sur place sont fixées avec vos services.", relais:"Le relais commence sous 24 heures."}[D.proc] || "La suite apparaît ici, et un mail vous prévient.";
       titre(y, "La suite", "étape par étape");
       var E3 = pub ? [["Vos réponses", "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["Le travail commence", D3], ["La facture", F && !dv.total ? "À la fin de chaque mois, sur Chorus Pro." : "Après la livraison, sur Chorus Pro."]]
@@ -129,17 +129,10 @@
       y.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ D.signe = 0; rendre(racine, D, api); scrollTo(0, 0); }}, h("span", null, "Répondre aux questions"), fl()));
       y.appendChild(h("p", {c:"pj-m"}, "Vous pouvez aussi fermer cette page : le lien reçu par mail y ramène."));
     }
-    function imprimer(){ var t = document.title; document.title = (F ? "Proposition" : "Devis") + " " + (dv.num || "") + ", " + (F ? "Fill" : "Studio ES"); setTimeout(function(){ window.print(); document.title = t; }, 30); }
-    /* le devis sur papier : une feuille A4, avec le bon pour accord à signer ou la preuve de signature en ligne */
-    function papier(){
-      if(!api || !(dv.lignes || []).length) return; var A = ferme && s.accord || null, moisF = F && !dv.total, bl = function(a, b, c){ return h("section", null, h("h3", null, a), h("p", null, b), c ? h("p", {c:"m"}, c) : null); };
-      var prix = h("p", null, h("b", null, eur(dv.total || dv.mensuel)), moisF ? h("em", null, "par mois") : dv.mensuel ? h("em", null, "puis " + eur(dv.mensuel) + " par mois") : null), R = pub ? (moisF ? "Facture à la fin de chaque mois, sur Chorus Pro, à 30 jours." : "Facture après la livraison, sur Chorus Pro, à 30 jours.") : F ? "Premier règlement de " + eur(D.acompte) + " à la commande." : A && A.fois ? A.fois + " mensualités, par carte." : "Acompte de 30 %, " + eur(D.acompte) + ", à la commande. Solde de " + eur(dv.total - D.acompte) + " à la livraison, sous 15 jours.";
-      var bas = A && A.mode !== "bon" ? h("div", {c:"sg"}, h("h3", null, "Bon pour accord ", h("em", null, "signé en ligne")), h("div", {c:"ch"}, h("div", null, "Nom", h("em", {c:"nom"}, [A.nom, A.fonction].filter(Boolean).join(", "))), h("div", null, "Date et heure", h("b", null, heure(A.le))), h("div", {c:"l"}, "Preuve", h("span", null, "Signé depuis le lien personnel envoyé à " + (D.email || "l'adresse du client") + ". Conditions générales" + (A.cgv ? " du " + jour(A.cgv, 1) : "") + " acceptées." + (A.preuve ? " Empreinte du devis signé : " + A.preuve + "." : "")))))
-        : h("div", {c:"sg"}, h("h3", null, "Bon pour accord ", h("em", null, "à signer ici, ou en ligne depuis votre lien")), h("div", {c:"ch"}, h("div", {c:"v"}, "Nom et fonction"), h("div", {c:"v"}, "Date"), h("div", {c:"g l"}, "Signature" + (pub ? " et cachet" : ""))));
-      racine.appendChild(h("article", {c:"pj-doc" + (F ? " f" : ""), "aria-hidden":"true"}, h("header", null, h("div", {c:"hd"}, logo(D.marque), h("p", null, h("b", null, D.structure || D.contact || ""), [D.contact !== D.structure ? D.contact : "", D.siret ? "SIRET " + D.siret : D.adresse].filter(Boolean).join(", ")), h("p", null, h("b", null, jour(dv.date, 1)), dv.num || "")), h("div", {c:"ti"}, h("h2", null, "Devis"), prix)),
-        h("div", {c:"dt"}, (dv.lignes || []).map(function(l){ return bl(l.l, l.d || "", eur(l.p * (l.q || 1)) + (l.mois ? " par mois" : "")); }), bl("Règlement", R), A ? null : bl("Validité", dv.jusquau ? "Jusqu'au " + jour(dv.jusquau, 1) + "." : "30 jours.")), bas,
-        h("footer", null, h("p", null, (F ? "Fill, Studio ES" : "Studio ES") + ", Ewen Soupault, entrepreneur individuel, SIRET 834 922 486 00016", h("br"), "contact@studioes.fr, 06 51 22 21 07. Conditions générales : " + (F ? "fill.studioes.fr/conditions" : "studioes.fr/conditions")), h("p", null, "TVA non applicable,", h("br"), "article 293 B du CGI"))));
-    }
+    /* le devis en PDF : fabriqué par le serveur, le même partout */
+    function telecharger(ev){ var bt = ev.currentTarget, t = bt.textContent; if(bt.disabled) return; bt.disabled = true; bt.textContent = "Un instant…"; var fin = function(m){ bt.textContent = m || t; bt.disabled = false; };
+      api({action:"pdf"}).then(function(r){ if(!r.contenu) return fin("Le PDF n'est pas passé. Réessayer"); var c = atob(r.contenu), o = new Uint8Array(c.length), n = 0; for(; n < c.length; n++) o[n] = c.charCodeAt(n);
+        var u = URL.createObjectURL(new Blob([o], {type:"application/pdf"})), l = h("a", {href:u, download:r.nom}); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); fin(); }, function(){ fin("Le PDF n'est pas passé. Réessayer"); }); }
 
     function vueProjet(){
       var x = feuille("pj-1"), fin = cur >= J.length; haut(x, D.structure || ""); titre(x, fin ? "Projet terminé" : "Votre projet", D.objet, "h1");
@@ -157,7 +150,7 @@
       if((s.calendrier || []).length){ var c = feuille("pj-2e"); titre(c, "Le calendrier", "les dates à retenir"); c.appendChild(h("ul", {c:"pj-l"}, s.calendrier.map(function(q){ return h("li", null, h("span", null, q.t), h("b", null, q.d ? jour(q.d) : q.q || "")); }))); }
       var docs = (s.documents || []).slice(), vs = (s.versions || []).filter(function(v){ return v !== der || !relire; });
       { var g = feuille(); titre(g, "Vos pièces", "gardées au même endroit"); var ul = h("ul", {c:"pj-l"});
-        ul.appendChild(h("li", null, api ? h("button", {c:"pj-ln", type:"button", onclick:imprimer}, "Devis signé, n° " + (dv.num || "")) : h("span", null, "Devis n° " + (dv.num || "")), h("b", null, eur(dv.total || dv.mensuel))));
+        ul.appendChild(h("li", null, api ? h("button", {c:"pj-ln", type:"button", onclick:telecharger}, "Devis signé, n° " + (dv.num || "")) : h("span", null, "Devis n° " + (dv.num || "")), h("b", null, eur(dv.total || dv.mensuel))));
         vs.forEach(function(v){ ul.appendChild(h("li", null, v.lien ? h("a", {href:v.lien, target:"_blank", rel:"noopener"}, v.t) : h("span", null, v.t), h("b", null, v.reponse === "ok" ? "D'accord" : v.reponse ? "Corrigée" : ""))); });
         docs.forEach(function(v){ ul.appendChild(h("li", null, h("a", {href:v.lien, target:"_blank", rel:"noopener"}, v.t), h("b", null, v.d ? jour(v.d) : ""))); });
         g.appendChild(ul); if(E.cadrage && !E.livraison && s.cadrage){ var dt = h("details", {c:"pj-d"}, h("summary", null, "Vos réponses de cadrage")); Object.keys(s.cadrage).forEach(function(k){ dt.appendChild(h("p", null, h("b", null, k), h("br"), s.cadrage[k])); }); g.appendChild(dt); } if(E.cadrage && !E.livraison) g.appendChild(depot()); }
