@@ -8,3 +8,10 @@
 - `outils/projet/sql/` : tables, déclencheurs (formulaires, commandes de sites, Espace Fill) et gestes d'Ewen.
 
 Un mail automatique ne part vers un client qu'une fois son modèle validé dans Hors-champ (table `projet_modele`). Les alertes à Ewen partent toujours. Ouvrir la page avec `?moi` avant le `#` évite de compter comme une visite du client.
+
+## Depuis le 23 décembre 2026
+
+- Corrections posées sur l'image : `assets/pointer.js` (même fichier dans fill/espace/relecture/). Les repères sont gardés avec la version (`points`, en pourcentage).
+- Calendrier d'une saison : envoyé seul 24 heures après le cadrage, en jour ouvré, sauf si Ewen le change ou le retient (`projet_calendrier_auto`).
+- Trois photos le soir même : alerte à 21 heures, rappel le lendemain à 9 heures, dépôt depuis Hors-champ (`hc_piece`, genre « soir »).
+- Créations des clients : tables `creation` et `hc_piece`, fonction serveur « creation » (dépôt fill), dépôt chiffré par `outils/creation.py`. Le client ne voit rien avant la validation d'Ewen.
