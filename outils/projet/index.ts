@@ -13,7 +13,7 @@ import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
-import { identifiant, relever } from "./courrier.ts";
+import { identifiant } from "./identifiants.ts";
 import { ancre, acompteDe, alerteDe, eur, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
@@ -21,7 +21,7 @@ const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABAS
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, CLE, { auth: { persistSession: false } });
 const EWEN = Deno.env.get("ALERTE_EMAIL") ?? "contact@studioes.fr";
 const ORIGINE = "https://dossiers.studioes.fr";
-const cors = { "Access-Control-Allow-Origin": ORIGINE, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
+const cors = { "Access-Control-Allow-Origin": ORIGINE, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "86400", Vary: "Origin" };
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const net = (s: unknown, n = 300) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f<>]/g, " ").trim().slice(0, n);
 const stripe = () => new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "");
@@ -62,9 +62,9 @@ const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom"
 // la saison et ses soirées photo : deux pages, reliées l'une à l'autre
 const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc !== "saison") return []; const q = sb.from("projet").select("jeton, objet, proc, suivi"), { data } = par ? await q.eq("id", par) : await q.eq("suivi->>parent", p.id).order("cree"); return (data ?? []).map((x: any) => ({ jeton: x.jeton, objet: x.objet ?? objetDe(x), date: x.suivi?.date ?? null, proc: x.proc })); };
 const filDe = async (p: P) => ((await sb.rpc("projet_fil", { p: p.id })).data ?? []) as any[];
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}; await facturesDe(p); return { fil: await filDe(p), factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: await joints(p.id),
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, [, FIL, JO, LI] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p)]); return { fil: FIL, factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: await liees(p), etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
 
 async function confirmer(p: P, session: string) {
@@ -390,7 +390,7 @@ Deno.serve(async (req) => {
     if (u.searchParams.has("cal")) return await calcom(b);
     if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
-      return json(b.action === "relever" ? await relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
+      return json(b.action === "relever" ? await (await import("./courrier.ts")).relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
     return await page(req, b);
   } catch (e) { console.error(e); return json({ erreur: "Le service ne répond pas pour le moment. Réessayez dans un instant." }, 500); }

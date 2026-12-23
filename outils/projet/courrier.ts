@@ -3,18 +3,12 @@
 // les messages venus de l'adresse d'un client dont le projet est en cours. Tout le reste de la boîte est ignoré.
 import { Imap } from "https://raw.githubusercontent.com/studioes29/fill/c38a54c85f11705f7a4adea66710b6c87c43cf87/supabase/functions/reception/imap.ts";
 import { authentification, automatique, consigne, decouper, lireMail, sujetNettoye, trierPieces } from "https://raw.githubusercontent.com/studioes29/fill/c38a54c85f11705f7a4adea66710b6c87c43cf87/supabase/functions/_partage/regles/reception.ts";
+import { lireIdentifiants } from "./identifiants.ts";
 import { Buffer } from "node:buffer";
 import { simpleParser } from "npm:mailparser@3.7.1";
 
 const EWEN = ["contact@studioes.fr", "ewen@studioes.fr", "studio.es@outlook.fr"];
 const enB64 = (o: Uint8Array) => { let t = ""; for (let i = 0; i < o.length; i += 8192) t += String.fromCharCode(...o.subarray(i, i + 8192)); return btoa(t); };
-
-// identifiant posé sur chaque mail envoyé : « m » pour un mail au client, « a » pour une alerte à Ewen ; la fin le signe
-const signer = async (cle: string, t: string) => { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(cle), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("pj:" + t)))].slice(0, 12).map((o) => o.toString(16).padStart(2, "0")).join(""); };
-export const identifiant = async (cle: string, genre: "m" | "a", id: string | number) => `<pj.${genre}.${id}.${await signer(cle, `${genre}.${id}`)}@studioes.fr>`;
-const lireIdentifiants = async (cle: string, t: string) => { const L: { genre: string; id: string }[] = [];
-  for (const m of String(t ?? "").matchAll(/<pj\.([ma])\.([0-9a-f-]{1,36})\.([0-9a-f]{24})@/g)) if (m[3] === await signer(cle, `${m[1]}.${m[2]}`)) L.push({ genre: m[1], id: m[2] }); return L.reverse(); };
 
 // ce que la personne a écrit, sans la salutation, la signature ni le mail cité ; un vrai texte après la politesse est gardé
 export const texteUtile = (texte: string, sujet = "", nom = "") => { const { note, cite } = decouper(texte), transfere = sujetNettoye(sujet).transfert, base = note.trim() || (transfere ? cite.trim() : ""), prenom = nom.trim().split(/\s+/)[0].replace(/[^\p{L}-]/gu, ""), net = consigne(base).trim().replace(prenom ? new RegExp(`\\n\\s*${prenom}[^\\n]{0,30}$`, "iu") : /$^/, "").trim();

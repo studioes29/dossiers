@@ -3,7 +3,7 @@
   "use strict";
   var FN = "https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/projet", app = document.getElementById("app"), q = new URLSearchParams(location.search), jeton = (location.hash || "").slice(1).split(/[&.]/)[0], moi = false, ouv = document.getElementById("ouv");
   try{ if(q.has("moi")) localStorage.setItem("pj-moi", "1"); moi = localStorage.getItem("pj-moi") === "1"; }catch(e){}
-  function appel(corps){ return fetch(FN, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.assign({jeton:jeton, moi:moi}, corps))}).then(function(r){ return r.json(); }); }
+  function appel(corps){ return fetch(FN, {method:"POST", /* en texte : le navigateur n'a pas à demander l'autorisation avant, la page s'ouvre plus vite */ headers:{"Content-Type":"text/plain;charset=UTF-8"}, body:JSON.stringify(Object.assign({jeton:jeton, moi:moi}, corps))}).then(function(r){ return r.json(); }); }
   function api(corps){ return appel(corps).then(function(r){ if(!r.erreur && r.proc) r.jeton = jeton; return r; }); }
   /* le logo s'efface et la page monte à sa place, une seule fois */
   function entrer(){ app.hidden = false; if(!ouv) return; var o = ouv; ouv = null; o.classList.add("part"); app.classList.add("entre"); setTimeout(function(){ o.remove(); app.classList.remove("entre"); }, 900); }
