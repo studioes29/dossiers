@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Dépôt chiffré d'une création client (tâche « Créations des clients »).
+
+  python3 outils/creation.py deposer <id de la création> <manifeste.json>     chiffre les fichiers dans c/<dossier>/ et écrit /tmp/creation-<id>.sql
+  python3 outils/creation.py reprendre <dossier> <cle> <dossier de sortie>     déchiffre un dépôt antérieur (sources comprises)
+
+Manifeste : {"idee": "...", "mot": "...", "manque": [...], "fichiers": [{"chemin": "/abs/affiche.pdf", "role": "livrable|apercu|source",
+"nom": "affiche-forum.pdf", "type": "affiche|post|pdf|web|email|visuel|video", "livrable": "affiche-1", "libelle": "Affiche", "legende": "...", "contenu": {...}}]}
+Un livrable de texte seul n'a pas de « chemin ». Après « deposer » : commit, push, puis remplacer <SHA> dans le fichier SQL et l'exécuter.
+"""
+import base64, json, os, secrets, sys
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def deposer(i, man):
+    m = json.load(open(man)); cle = secrets.token_bytes(32); d = i[:8] + '-' + secrets.token_hex(8); os.makedirs(f'{R}/c/{d}'); F = []; total = 0
+    for n, f in enumerate(m['fichiers']):
+        f = dict(f); p = f.pop('chemin', None)
+        assert f.get('role') in ('livrable', 'apercu', 'source'), f"rôle manquant : {f.get('nom')}"
+        if f['role'] == 'livrable': assert f.get('livrable') and f.get('libelle') and f.get('type'), f"livrable, libelle et type obligatoires : {f.get('nom')}"
+        if p:
+            o = open(p, 'rb').read(); total += len(o); assert len(o) < 30e6, f'{p} dépasse 30 Mo'
+            if f['role'] == 'apercu': assert len(o) < 1.1e6, f'{p} : un aperçu fait moins de 1 Mo'
+            iv = secrets.token_bytes(12); f['src'] = f'{n:02d}.bin'; open(f"{R}/c/{d}/{f['src']}", 'wb').write(iv + AESGCM(cle).encrypt(iv, o, None)); f.setdefault('nom', os.path.basename(p))
+        F.append(f)
+    json.dump([{k: f[k] for k in ('src', 'nom', 'role', 'livrable') if k in f} for f in F], open(f'/tmp/creation-{d}-liste.json', 'w'))
+    li = json.dumps(F, ensure_ascii=False).encode(); iv = secrets.token_bytes(12); open(f'{R}/c/{d}/liste.bin', 'wb').write(iv + AESGCM(cle).encrypt(iv, li, None))
+    p = {'id': i, 'dossier': d, 'cle': base64.b64encode(cle).decode(), 'base': f'https://raw.githubusercontent.com/studioes29/dossiers/<SHA>/c/{d}/', 'idee': m.get('idee', ''), 'mot': m.get('mot', ''), 'manque': m.get('manque', []), 'fichiers': F}
+    s = f'/tmp/creation-{i}.sql'; open(s, 'w').write("select public.creation_deposer('" + json.dumps(p, ensure_ascii=False).replace("'", "''") + "'::jsonb);")
+    print(f'{len(F)} fichiers, {total / 1e6:.1f} Mo, dossier c/{d}\nSQL : {s} (remplace <SHA> par le commit poussé)')
+def reprendre(d, cle, sortie):
+    k = AESGCM(base64.b64decode(cle)); os.makedirs(sortie, exist_ok=True); ouvre = lambda n: (lambda b: k.decrypt(b[:12], b[12:], None))(open(f'{R}/c/{d}/{n}', 'rb').read())
+    L = json.loads(ouvre('liste.bin')); open(f'{sortie}/liste.json', 'w').write(json.dumps(L, ensure_ascii=False, indent=1))
+    for f in L:
+        if f.get('src'): open(f"{sortie}/{f['src'][:2]}-{os.path.basename(f['nom'])}", 'wb').write(ouvre(f['src'])); print(f['role'], f['nom'])
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if len(a) == 3 and a[0] == 'deposer': deposer(a[1], a[2])
+    elif len(a) == 4 and a[0] == 'reprendre': reprendre(*a[1:])
+    else: print(__doc__)
