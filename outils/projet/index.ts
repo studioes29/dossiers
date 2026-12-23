@@ -25,7 +25,7 @@ type P = any;
 
 // signature en ligne : le devis tel que signé est figé en texte, avec son empreinte SHA-256, pour servir de preuve.
 // CGV : la version en ligne au moment de l'accord, à changer ici en même temps que sur les sites.
-const CGV: Record<string, string> = { studio: "2026-12-20", fill: "2026-11-13" };
+const CGV: Record<string, string> = { studio: "2026-12-23", fill: "2026-12-23" };
 const empreinte = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((o) => o.toString(16).padStart(2, "0")).join("");
 const courte = (h: unknown) => h ? String(h).slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ") : null;
 

@@ -362,7 +362,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
         fetch(ACOMPTE, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(corps)})
           .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok || j.erreur) throw {m:j.erreur || "Le paiement n'a pas pu être préparé."}; return j; }); })
           .then(function(j){
-            if(vir){ et.textContent = "La facture d'acompte, avec nos coordonnées bancaires, vous est envoyée sous 24 h. La commande est ferme à réception du virement."; return; }
+            if(vir){ et.textContent = "La facture d'acompte, avec nos coordonnées bancaires, vous est envoyée sous 24 h. Le travail commence à réception du virement."; return; }
             if(!/^https:\/\//.test(j.url || "")) throw {m:"Le paiement n'a pas pu être préparé."};
             if(w && !w.closed){ w.location.href = j.url; et.textContent = "La page de paiement s'est ouverte dans un nouvel onglet. Le devis accepté est dans vos téléchargements."; boutons(); }
             else { et.textContent = "Redirection vers le paiement sécurisé…"; setTimeout(function(){ location.href = j.url; }, 700); }
