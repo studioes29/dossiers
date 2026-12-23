@@ -114,9 +114,9 @@ dialog{border:0;max-width:none;max-height:none;width:100vw;height:100dvh;color:i
 .champ{display:inline-block;padding:0 .4em;border-radius:.4em;background:var(--c);font-weight:650}
 .nv{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px}
 @media(min-width:900px){
-.ou h1{font-size:clamp(50px,min(6.4vw,11.500svh),112px)}.ot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:50px;align-items:end}.ou .in{margin:0 0 .6em;justify-self:end;max-width:23em}
+.ou h1{font-size:clamp(50px,min(6.4vw,11.500svh),112px)}.ou .in{font-size:20px;margin-top:16px;max-width:38em;text-wrap:balance}
 .le{grid-template-columns:1fr auto;align-items:end;padding-top:0}.le h3 .re{display:inline;margin-left:.2em}
-.sc{margin-top:16px}.co{scroll-snap-type:none}.co li:not(.on) .pi{scale:.93}.co ol{justify-content:space-evenly}.pi img{height:clamp(260px,calc(100svh - 500px),var(--h))}.pn{width:25px;height:98px;margin-left:-12.500px;top:calc(var(--y) - 60px)}
+.sc{margin-top:16px}.co{scroll-snap-type:none}.co li:not(.on) .pi{scale:.93}.co ol{justify-content:space-evenly}.pi img{height:clamp(250px,calc(100svh - 570px),var(--h))}.pn{width:25px;height:98px;margin-left:-12.500px;top:calc(var(--y) - 60px)}
 .px{grid-template-columns:minmax(0,1fr) auto;align-items:end}.px>div:first-child{grid-column:1/-1}
 .dr li{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;padding:36px 0 44px}
 .fd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:80px}.qr{margin-top:14px}
