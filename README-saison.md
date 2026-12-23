@@ -12,3 +12,7 @@ Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exempl
 - Cinq pièces par date : affiche A3, publication 4:5, story 9:16, bannière 3:1, visuel d'écran 16:9. Plus le gabarit vide, l'affiche avec une erreur à corriger et la couverture de la saison suivante.
 - Aucun texte ni tampon sur un visage. Photos : droits réservés, préparées pour le dossier et non diffusées.
 - Les introductions se lisent sous leur titre.
+
+## Dossier d'audit (modèle du 23 décembre 2026, à l'essai)
+Page `_modele-audit3/`, styles `saison3.css` puis `audit3.css`, script `audit3.js`. Assemblage : `python3 outils/audit.py <slug> <source> --cle K`.
+La source, hors du dépôt, contient `commune.json` : thème, police, tâches ; pour chaque tâche `docs` (web, fb, ig, li_, mag, page, acte, cou, gr, pho) et `outil` (h, x, s). Disposition choisie par le nombre de documents, ou par `p` (r, f).
