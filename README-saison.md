@@ -16,3 +16,11 @@ Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exempl
 ## Dossier d'audit (modèle du 23 décembre 2026, à l'essai)
 Page `_modele-audit3/`, styles `saison3.css` puis `audit3.css`, script `audit3.js`. Assemblage : `python3 outils/audit.py <slug> <source> --cle K`.
 La source, hors du dépôt, contient `commune.json` : thème, police, tâches ; pour chaque tâche `docs` (web, fb, ig, li_, mag, page, acte, cou, gr, pho) et `outil` (h, x, s). Disposition choisie par le nombre de documents, ou par `p` (r, f).
+
+### Audit : supports et réglages (déc. 2026)
+- Supports disponibles dans `docs` : web, fb, ig, li_, sto, yt, app, nl, pan, mel, mag, page, acte, frm, cou, gr, pho. Un vrai document se place avec `pho` : `ra` (largeur / hauteur) et `o` (zone entourée, en %). `z:1` : document sans numéro.
+- Dispositions `p` : 3p, 3b, 3c, 3e, 4m, 4d, 4p, 5a, 5b, r, f ; sans `p`, selon le nombre de documents.
+- `theme.clair` : logo en couleurs sur fond blanc (sans lui, logo en négatif).
+- Le prix : les cinq services relevés, puis autant de services ajoutés que voulu, nommés ou non.
+- La somme des `mois` doit retomber sur les heures annoncées dans le titre et dans le message.
+
