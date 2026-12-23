@@ -1,0 +1,14 @@
+# Dossier de saison (modèle validé le 23 décembre 2026)
+
+Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exemple-saison/`.
+
+- `_modele-saison3/index.html`, `assets/saison3.css`, `assets/saison3.js`, `assets/saison3/` : la page, commune à tous.
+- `outils/saison.py <slug> <source> --cle K` : contrôle les dates et les pièces, puis écrit le dossier chiffré. Les textes sont dans `data.json`, les supports de chaque date dans `d0.json`, `d1.json`… (chargés au moment où on les regarde).
+- La source reste hors du dépôt : `lieu.json`, `gabarit.html` (le dessin du lieu, une fonction `faire(p, d, format)`), photos, `pieces/`.
+
+## Règles
+- Chaque lieu garde son identité : ses couleurs, ses caractères, sa façon d'écrire une date. Une idée graphique tirée de son site ou de sa brochure, jamais un gabarit commun recoloré.
+- Dates, horaires et titres relevés sur le site ou la billetterie du lieu. Six dates au moins, dix de préférence. L'outil refuse un jour de semaine faux.
+- Cinq pièces par date : affiche A3, publication 4:5, story 9:16, bannière 3:1, visuel d'écran 16:9. Plus le gabarit vide, l'affiche avec une erreur à corriger et la couverture de la saison suivante.
+- Aucun texte ni tampon sur un visage. Photos : droits réservés, préparées pour le dossier et non diffusées.
+- Les introductions se lisent sous leur titre.

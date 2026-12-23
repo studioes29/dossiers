@@ -20,6 +20,8 @@ Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `_modele-comma
 
 Pour modifier un dossier chiffré : `python3 outils/dossier.py lire <slug> --cle <clé> > /tmp/<slug>.json`, modifier, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>.json --cle <clé>` (même clé : le lien envoyé reste valable).
 
+> Depuis le 23 décembre 2026, le dossier de saison suit README-saison.md.
+
 ## Dossier de saison (`_modele-saison/`, 21 décembre 2026)
 
 Objet personnel des messages Saison aux lieux culturels : la page reprend studioes.fr (CSS du site dans `assets/saison.css`, `assets/saison-socle.js`), seule la rubrique « Un exemple » change d'un lieu à l'autre. Même circuit : copier `_modele-saison/index.html` dans `<slug>/index.html`, écrire le JSON en clair hors du dépôt, puis `python3 outils/dossier.py ecrire <slug> <fichier.json>`. Champs : `expire`, `titre`, `fil` (« Pour … »), `sousTitre`, `lead`, `supports` (HTML des quatre `figure` : affiche A3, publication 4:5, story 9:16, bannière 3:1, images en data URI), `css` (styles des supports, polices auto-hébergées dans `assets/saison/f/`), `objet` (objet du mail de contact), `mention` (pied de page, droits des images). Rendu par `assets/saison.js`.
