@@ -361,7 +361,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
     const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
-    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null)").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets, mini, chemin").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null),chemin.not.is.null").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    if (x.chemin) { // un gros fichier : une adresse signée, valable une heure, à chaque ouverture
+      const zip = !/pdf$/.test(x.mime), nomF = `${String(x.nom).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}${/\.[a-z0-9]{2,4}$/i.exec(x.chemin)?.[0] ?? ""}`;
+      const { data: l } = await sb.storage.from("fichiers").createSignedUrl(x.chemin, 3600, zip || tele ? { download: nomF } : undefined); if (!l?.signedUrl) return new Response("Introuvable", { status: 404 });
+      return new Response(null, { status: 302, headers: { Location: l.signedUrl, "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } }); }
+    const petite = new URL(req.url).searchParams.has("p") && x.mini; if (petite) { x.octets = x.mini; x.mime = "image/jpeg"; }
     const o = String(x.octets).slice(2), u8 = new Uint8Array(o.length / 2); for (let n = 0; n < u8.length; n++) u8[n] = parseInt(o.substr(n * 2, 2), 16);
     return new Response(u8, { headers: { "Content-Type": /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(x.mime) ? x.mime : "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "cross-origin", "X-Robots-Tag": "noindex", ...(tele || x.mime === "application/octet-stream" ? { "Content-Disposition": `attachment; filename="${String(x.nom).normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "-")}"` } : {}) } });
   }

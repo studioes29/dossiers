@@ -16,6 +16,10 @@
     unite:[["Accord","accord"],["Éléments","cadrage"],["À relire","version_ok"],["Fichiers","livraison"]],
     message:[["Accord","accord"],["Cadrage","cadrage"],["Version","version_ok"],["Livraison","livraison"]]
   };
+  /* une saison sans brochure, ou sans déclinaisons : seules les étapes commandées s'affichent */
+  function commande(dv){ var t = ((dv && dv.lignes) || []).map(function(x){ return x.l; }).join("\n"), de = /d[ée]clinaison|[ée]v[ée]nement/i.test(t); return {de:de, br:!t || /brochure|cahier/i.test(t) || !de}; }
+  function jalons(D){ var L = JALONS[D.proc] || JALONS.message, q = D.proc === "saison" && ((D.devis || {}).lignes || []).length ? commande(D.devis) : null; return !q ? L : L.filter(function(x){ return q.br || !/^(brochure|bat)_ok$/.test(x[1]); }).map(function(x){ return x[1] === "livraison" && !q.de ? ["Fichiers", "livraison"] : x; }); }
+  function mo(o){ return o ? (o < 1e6 ? Math.max(1, Math.round(o / 1e3)) + " Ko" : String(Math.round(o / 1e5) / 10).replace(".", ",") + " Mo") : ""; }
   /* le cadrage : cinq questions au plus, tout est facultatif sauf ce qui bloque */
   var QUESTIONS = {
     saison:[["Qui valide, et qui répond au quotidien ?","Nom et téléphone",1],["Votre programmation","Votre tableau tel quel : un lien, ou le fichier plus bas"],["Logos, textes et photos","Un lien, ou vos fichiers plus bas",1],["Votre imprimeur, et la date où il attend le fichier","Nous prenons le relais avec lui",1],["Date de lancement de la saison","",1]],
@@ -45,7 +49,7 @@
     var F = D.marque === "fill", E = {}, pub = D.type_client === "public", part = D.type_client === "particulier", dv = D.devis || {}, s = D.suivi || {};
     (D.etapes || []).forEach(function(k){ E[k] = 1; }); if(E.acompte) E.accord = 1;
     var ferme = E.acompte || (E.accord && s.accord && s.accord.mode !== "carte"), der = (s.versions || [])[(s.versions || []).length - 1], relire = der && !der.reponse;
-    var J = (JALONS[D.proc] || JALONS.message).map(function(x){ return {t:x[0], f:x[1] === "accord" ? !!ferme : !!E[x[1]]}; }), cur = J.findIndex(function(x){ return !x.f; }); if(cur < 0) cur = J.length;
+    var J = jalons(D).map(function(x){ return {t:x[0], f:x[1] === "accord" ? !!ferme : !!E[x[1]]}; }), cur = J.findIndex(function(x){ return !x.f; }); if(cur < 0) cur = J.length;
     racine.textContent = ""; racine.className = "pj" + (F ? " pj-f" : ""); racine._d = D;
     function feuille(c){ var x = h("section", {c:"pj-s" + (c ? " " + c : "")}); racine.appendChild(x); return x; }
     function titre(x, a, b, n){ x.appendChild(h(n || "h2", null, a, b ? h("em", null, b) : null)); }
@@ -149,7 +153,9 @@
       if((s.soir || []).length && !(E.livraison || s.livraison)){ var zs = feuille("pj-2e"); zs.id = "soir"; titre(zs, "Trois photos", "prêtes à publier"); racine.insertBefore(zs, y);
         s.soir.forEach(function(u, n){ zs.appendChild(h("a", {c:"pj-im", href:u + "&t=1", "aria-label":"Télécharger la photo " + (n + 1)}, h("img", {src:u, alt:"Photo " + (n + 1) + " de la soirée"}))); }); zs.appendChild(h("p", {c:"pj-m"}, "Touchez une photo pour la télécharger. Crédit : Studio ES. La sélection complète arrive sous trois jours.")); }
       if(relire) relecture(y); else if(!E.cadrage) cadrage(y);
-      else if(E.livraison || s.livraison){ titre(y, "À vous", "tout est là"); if(s.livraison && s.livraison.lien) y.appendChild(h("a", {c:"pj-b", href:s.livraison.lien, target:"_blank", rel:"noopener"}, h("span", null, D.proc === "site" || D.proc === "pret" ? "Voir mon site" : D.proc === "photo" ? "Télécharger les photos" : D.proc === "outil" ? "Ouvrir mon outil" : "Ouvrir mes fichiers"), fl())); else y.appendChild(h("p", null, "Vos fichiers vous ont été envoyés par mail.")); if(due) y.appendChild(h("p", {c:"pj-m"}, "Reste à régler : " + eur(due.montant) + " par virement" + (due.echeance ? ", avant le " + jour(due.echeance) : "") + ". Le RIB est sur la facture " + due.num + ", dans vos pièces.")); }
+      else if(E.livraison || s.livraison){ titre(y, "À vous", "tout est là"); var Fi = s.livraison && s.livraison.fichiers || []; if(Fi.length){ if(s.livraison.mot) y.appendChild(h("p", null, s.livraison.mot));
+          y.appendChild(h("ul", {c:"pj-fi"}, Fi.map(function(q){ return h("li", null, h("a", {href:q.lien, target:"_blank", rel:"noopener"}, h("span", {c:"pj-vu"}, q.vue ? h("img", {src:q.vue, alt:"", loading:"lazy"}) : null), h("span", null, h("b", null, q.t), q.taille ? h("small", null, mo(q.taille)) : null), fl())); }))); }
+        else if(s.livraison && s.livraison.lien) y.appendChild(h("a", {c:"pj-b", href:s.livraison.lien, target:"_blank", rel:"noopener"}, h("span", null, D.proc === "site" || D.proc === "pret" ? "Voir mon site" : D.proc === "photo" ? "Télécharger les photos" : D.proc === "outil" ? "Ouvrir mon outil" : "Ouvrir mes fichiers"), fl())); else y.appendChild(h("p", null, "Vos fichiers vous ont été envoyés par mail.")); if(due) y.appendChild(h("p", {c:"pj-m"}, "Reste à régler : " + eur(due.montant) + " par virement" + (due.echeance ? ", avant le " + jour(due.echeance) : "") + ". Le RIB est sur la facture " + due.num + ", dans vos pièces.")); }
       else if(duVir){ titre(y, "Il reste le virement", eur(D.acompte) + (F ? "" : " d'acompte")); y.appendChild(h("p", null, "Vos réponses sont reçues, merci. " + facVir + " Le travail commence dès que le virement arrive, et un mail vous prévient.")); }
       else { titre(y, "Rien à faire", "nous avançons"); y.appendChild(h("p", null, der && der.reponse === "corriger" ? "Vos corrections sont notées. La nouvelle version arrive ici, avec un mail." : der && der.reponse === "ok" ? "Votre accord est noté. La suite arrive ici, avec un mail." : "Vos réponses sont reçues. La prochaine étape apparaît ici, et un mail vous prévient.")); }
       if((E.livraison || s.livraison) && s.mensuel) suivi(s.mensuel);
@@ -215,5 +221,5 @@
     }
     function pied(){ racine.appendChild(h("footer", null, h("p", null, h("b", null, "Ewen Soupault"), F ? "Fill, un service de Studio ES" : "Studio ES"), h("p", null, h("a", {href:"tel:+33651222107"}, "06 51 22 21 07"), h("a", {href:"mailto:contact@studioes.fr"}, "contact@studioes.fr"), h("a", {href:CAL, target:"_blank", rel:"noopener"}, "Prendre rendez-vous")))); }
   }
-  G.PageProjet = {rendre:rendre, JALONS:JALONS, QUESTIONS:QUESTIONS};
+  G.PageProjet = {rendre:rendre, JALONS:JALONS, QUESTIONS:QUESTIONS, commande:commande};
 })(typeof window !== "undefined" ? window : globalThis);

@@ -8,6 +8,9 @@ Manifeste : {"idee": "...", "mot": "...", "manque": [...], "fichiers": [{"chemin
 "nom": "affiche-forum.pdf", "type": "affiche|post|pdf|web|email|visuel|video", "livrable": "affiche-1", "libelle": "Affiche", "legende": "...", "contenu": {...}}]}
 Le site d'un client (projet de Studio ES) : une seule page HTML autonome, images et polices comprises, en rôle « site ». Elle est rangée à une adresse
 privée de studioes.fr, la même d'une version à l'autre ; les captures d'écran vont en « apercu ».
+Projet de Studio ES : « creation_prendre » rend « deja_livre », les étapes déjà faites de ce projet, avec dossier et cle pour « reprendre ».
+Déclinaisons d'une saison (étape « livraison ») : plusieurs livrables, un .zip par événement et un pour le kit (25 Mo au plus chacun), avec un aperçu par .zip.
+Les deux portent la même clé « livrable » (kit-1, puis date-01, date-02… dans l'ordre des dates) et le même « libelle ». Les autres étapes : un seul PDF.
 Un livrable de texte seul n'a pas de « chemin ». Après « deposer » : commit, push, puis remplacer <SHA> dans le fichier SQL et l'exécuter.
 """
 import base64, json, os, secrets, sys
@@ -20,7 +23,7 @@ def deposer(i, man):
         assert f.get('role') in ('livrable', 'apercu', 'source', 'site'), f"rôle manquant : {f.get('nom')}"
         if f['role'] == 'livrable': assert f.get('livrable') and f.get('libelle') and f.get('type'), f"livrable, libelle et type obligatoires : {f.get('nom')}"
         if p:
-            o = open(p, 'rb').read(); total += len(o); assert len(o) < 30e6, f'{p} dépasse 30 Mo'
+            o = open(p, 'rb').read(); total += len(o); assert len(o) < 48e6, f'{p} dépasse 48 Mo'
             if f['role'] == 'apercu': assert len(o) < 1.1e6, f'{p} : un aperçu fait moins de 1 Mo'
             iv = secrets.token_bytes(12); f['src'] = f'{n:02d}.bin'; open(f"{R}/c/{d}/{f['src']}", 'wb').write(iv + AESGCM(cle).encrypt(iv, o, None)); f.setdefault('nom', os.path.basename(p))
             if f['role'] == 'apercu':  # une version légère, pour que la carte s'affiche tout de suite dans Hors-champ
