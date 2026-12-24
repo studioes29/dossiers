@@ -114,7 +114,7 @@ do $m$ declare s text; n text; begin
   s := pg_get_functiondef('public.projet_depuis_formulaire()'::regprocedure);
   if position('arret_demande' in s) > 0 then return; end if;
   n := replace(s, $a$  if new.sujet ~* 'ressource ouverte$a$, $b$  if new.sujet ~* '^r[ée]siliation' then
-    select x.id into p from projet x where x.marque = 'studio' and lower(x.email) = lower(trim(coalesce(c->>'Email', ''))) and coalesce((x.devis->>'mensuel')::numeric, 0) > 0 and exists (select 1 from projet_evenement e where e.projet_id = x.id and e.cle = 'livraison') and not x.suivi ? 'suivi_fin' order by x.cree desc limit 1;
+    select x.id into p from projet x where x.marque = 'studio' and lower(x.email) = lower(trim(coalesce(c->>'Email', ''))) and coalesce((x.devis->>'mensuel')::numeric, 0) > 0 and exists (select 1 from projet_evenement e where e.projet_id = x.id and e.cle = 'livraison') and x.suivi->>'suivi_fin' is null order by x.cree desc limit 1;
     if p is not null then perform projet_noter(p, 'arret_demande', 'client', 'Il demande l''arrêt du suivi, depuis la page Résilier.' || coalesce(' Fin annoncée : ' || nullif(c->>'Fin du suivi', '') || '.', ''), jsonb_build_object('message', concat_ws(', ', c->>'Nom', c->>'Contrat')), true); end if;
     return new; end if;
   if new.sujet ~* 'ressource ouverte$b$);
