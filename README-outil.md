@@ -1,6 +1,6 @@
 # Dossier « outil » (Studio ES)
 
-Page commune : `_modele-outil/index.html` + `assets/outil3.css` + `assets/outil3.js` (par-dessus `saison3.css`). Contenu propre au prospect : `data.json`, chiffré par `outils/dossier.py`.
+Page commune : `_modele-outil/index.html` + `assets/outil4.css` + `assets/outil4.js` (par-dessus `saison3.css`). Contenu propre au prospect : `data.json`, chiffré par `outils/dossier.py`.
 
 ## Le moteur « réception » (traiteurs, salles, domaines), version 4 validée le 24 décembre 2026
 Fichiers : `assets/outil4.css`, `assets/outil4.js` (l'ancienne version 3 n'est plus utilisée).
