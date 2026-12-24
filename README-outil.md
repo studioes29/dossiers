@@ -23,7 +23,7 @@ Refusé par Ewen : un outil simpliste (un formulaire habillé), un téléphone d
 **Le niveau n'est pas atteint : pas de dossier, pas de carte.** Le dire dans la synthèse de la fournée.
 
 ## Qui fait quoi, et combien
-La fournée du matin ne fabrique jamais d'outil : elle repère des besoins et les note en réserve. Le passage « Outils : concevoir un dossier » en conçoit UN par semaine, du constat à la carte, avec tout le temps qu'il faut. Zéro dossier vaut mieux qu'un dossier moyen.
+La fournée du matin ne fabrique jamais d'outil : elle repère des besoins et les note en réserve. Le rappel « Outils : le dossier du mardi » (dans la conversation, avec un navigateur) en conçoit UN par semaine, du constat à la carte, avec tout le temps qu'il faut. Zéro dossier vaut mieux qu'un dossier moyen.
 Il peut ajouter `assets/outil-<métier>.js` et `.css`, son dossier et, dans cette notice, une ligne sur le nouveau moteur. Il ne modifie ni le socle, ni `_modele-outil`, ni le moteur ou le dossier d'un autre.
 Un métier déjà fait se reprend pour un autre prospect avec sa charte, ses contenus et ses images, à condition que l'idée tienne avec ce qu'il a. Varier les métiers d'une fournée à l'autre.
 
