@@ -93,3 +93,10 @@
 .pj .pj-co textarea:focus-visible{outline:none}.pj-fil .moi{justify-self:start}
 .pj .pj-cv .pj-m{text-wrap:balance}
 .pj:has(.pj-co textarea:focus) .pj-br{display:none}#message{scroll-margin-top:8px}
+
+/* le déroulé, étape par étape */
+.pj .pj-pl{margin-top:18px;border-top:1px solid var(--ln)}.pj-pl li{border-bottom:1px solid var(--ln)}.pj-pl summary{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:58px;padding:9px 0;cursor:pointer;list-style:none}.pj-pl summary::-webkit-details-marker{display:none}
+.pj-pl i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--nr);font:700 14.5px/1 var(--b);letter-spacing:-.02em}.pj-pl .f i{background:var(--nr);color:var(--cl)}.pj-pl .c i{background:var(--co);box-shadow:none}.pj-pl i .pj-i{width:15px;height:15px}
+.pj-pl b{display:block;font:650 16px/1.3 var(--t);letter-spacing:-.01em}.pj-pl small{display:block;margin-top:1px;font-size:14.5px;line-height:1.35;color:var(--mu)}.pj-pl em{padding:5px 10px;border-radius:8px;background:var(--nr);color:var(--cl);font:600 13px/1.2 var(--t)}
+.pj-pl p{padding:0 0 16px 42px!important;font-size:15.5px;line-height:1.48;text-wrap:pretty}.pj-pl .f b{font-weight:500}
+@media print{.pj-pl details:not([open])>p{display:block}}

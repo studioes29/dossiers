@@ -174,7 +174,8 @@
       else if(D.proc === "relais" && !E.prise){ titre(y, "Votre espace", "pour écrire vos demandes"); y.appendChild(h("p", null, "Vos réponses sont reçues, merci. Ouvrez votre espace en deux minutes : vous y écrivez vos premières demandes, elles sont lancées le jour où le relais commence.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
       else { titre(y, "Rien à faire", "nous avançons"); y.appendChild(h("p", null, typo(D.proc === "photo" ? E.reportage || (s.soir || []).length ? "Le tri et le traitement de vos photos sont en cours. La sélection complète arrive ici, et un mail vous prévient." : "Vos réponses sont reçues. " + (s.date ? "Rendez-vous le " + jourL(s.date) + ". " : "") + "Une semaine avant, un récapitulatif vous arrive par mail : vous pourrez encore tout ajuster." : D.proc === "outil" ? "Vos réponses sont reçues. Un premier écran se prépare, qui marche vraiment : il arrive ici pour que vous l'essayiez, et un mail vous prévient." : D.proc === "site" ? "Vos réponses sont reçues. La première version de votre site se prépare : elle arrive ici pour relecture, et un mail vous prévient." : "Vos réponses sont reçues. La prochaine étape apparaît ici, et un mail vous prévient."))); }
       if((E.livraison || s.livraison) && s.mensuel) suivi(s.mensuel);
-      if((s.calendrier || []).length){ var c = feuille("pj-2e"); titre(c, "Le calendrier", "les dates à retenir"); c.appendChild(h("ul", {c:"pj-l"}, s.calendrier.map(function(q){ return h("li", null, h("span", null, q.t), h("b", null, q.d ? jour(q.d) : q.q || "")); }))); }
+      if((D.plan || []).length){ if(!(E.livraison || s.livraison)) plan(D.plan); }
+      else if((s.calendrier || []).length){ var c = feuille("pj-2e"); titre(c, "Le calendrier", "les dates à retenir"); c.appendChild(h("ul", {c:"pj-l"}, s.calendrier.map(function(q){ return h("li", null, h("span", null, q.t), h("b", null, q.d ? jour(q.d) : q.q || "")); }))); }
       (D.liees || []).forEach(function(q){ var c2 = feuille("pj-2e"), so = q.proc === "photo"; titre(c2, so ? maj(String(q.objet || "votre soirée photo").replace(/^votre /, "")) : "Votre saison", so ? q.date ? jourL(q.date) : "la date reste à fixer" : "sa page, ses fichiers"); if(so) c2.appendChild(h("p", null, "Les détails pratiques se règlent un mois avant. Elle se facture après la prise de vue.")); c2.appendChild(h("a", {c:"pj-b", href:location.pathname + "#" + q.jeton, onclick:function(){ setTimeout(function(){ location.reload(); }, 0); }}, h("span", null, so ? "Préparer la soirée" : "Revenir à la saison"), fl())); });
       var docs = (s.documents || []).slice(), vs = (s.versions || []).filter(function(v){ return v !== der || !relire; });
       { var g = feuille(); titre(g, "Vos pièces", "gardées au même endroit"); var ul = h("ul", {c:"pj-l"});
@@ -183,6 +184,15 @@
         vs.forEach(function(v){ ul.appendChild(h("li", null, v.lien ? h("a", {href:v.lien, target:"_blank", rel:"noopener"}, v.t) : h("span", null, v.t), h("b", null, v.reponse === "ok" ? "D'accord" : v.reponse ? "Corrigée" : ""))); });
         docs.forEach(function(v){ ul.appendChild(h("li", null, h("a", {href:v.lien, target:"_blank", rel:"noopener"}, v.t), h("b", null, v.d ? jour(v.d) : ""))); });
         g.appendChild(ul); if(E.cadrage && !E.livraison && s.cadrage){ var dt = h("details", {c:"pj-d"}, h("summary", null, "Vos réponses de cadrage")); Object.keys(s.cadrage).forEach(function(k){ dt.appendChild(h("p", null, h("b", null, k), h("br"), s.cadrage[k])); }); g.appendChild(dt); } if(E.cadrage && !E.livraison) g.appendChild(depot()); }
+    }
+
+    /* le déroulé : ce qui est fait, ce qui vient, qui agit. L'étape en cours est ouverte, les autres se touchent. */
+    function plan(L){
+      var z = feuille("pj-2e"), ol = h("ol", {c:"pj-pl"}), fait = function(q){ return !!E[q.k] || q.k === "corrections" && !!E.version_ok; }, der = -1, dates = L.some(function(q){ return q.d; }), jours = L.some(function(q){ return /^(semaine|jour) \d/.test(q.w || ""); });
+      L.forEach(function(q, n){ if(fait(q)) der = n; }); z.id = "deroule"; titre(z, "Étape par étape", dates ? "le déroulé, avec ses dates" : "le déroulé de votre projet");
+      L.forEach(function(q, n){ var f = n <= der, c = n === der + 1, d = q.d ? jourL(q.d).replace(/ \d{4}$/, "") : q.w || "";
+        ol.appendChild(h("li", {c:f ? "f" : c ? "c" : null}, h("details", {open:c}, h("summary", null, h("i", null, f ? ok() : String(n + 1)), h("span", null, h("b", null, q.t), h("small", null, maj(f ? "fait" : q.q && q.d ? "avant le " + d : d))), q.q && !f ? h("em", null, "À vous") : null), q.x ? h("p", null, typo(q.x)) : null))); });
+      z.appendChild(ol); z.appendChild(h("p", {c:"pj-m"}, dates ? "Un retour plus tard que prévu décale la suite d'autant. Une date tombe mal ? Écrivez-le ici, on la déplace." : jours ? "En jours ouvrés, à partir de vos réponses. Les dates exactes arrivent juste après." : ""));
     }
 
     function suivi(m){

@@ -15,7 +15,7 @@ import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { identifiant } from "./identifiants.ts";
-import { ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
+import { planDe, calendrierDe, ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -65,7 +65,9 @@ const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom"
 // la saison et ses soirées photo : deux pages, reliées l'une à l'autre
 const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc !== "saison") return []; const q = sb.from("projet").select("jeton, objet, proc, suivi"), { data } = par ? await q.eq("id", par) : await q.eq("suivi->>parent", p.id).order("cree"); return (data ?? []).map((x: any) => ({ jeton: x.jeton, objet: x.objet ?? objetDe(x), date: x.suivi?.date ?? null, proc: x.proc })); };
 const filDe = async (p: P) => ((await sb.rpc("projet_fil", { p: p.id })).data ?? []) as any[];
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, [, FIL, JO, LI] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p)]); return { fil: FIL, factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
+// le déroulé détaillé est montré aux vrais clients une fois son modèle validé dans Hors-champ
+const planOk = async (p: P) => !!p.essai || !!(await sb.from("projet_modele").select("valide").eq("cle", "plan").maybeSingle()).data?.valide;
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, [, FIL, JO, LI, PO] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p)]); return { fil: FIL, plan: PO ? planDe(p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
@@ -259,7 +261,8 @@ async function page(req: Request, b: any) {
     const J = (await joints(p.id)).length; if (!Object.keys(r).length && !J) return json({ erreur: "Répondez à une question au moins." }, 400);
     await suivre(p, { cadrage: r }); await annuler(p, "rappel_cadrage%");
     const { data: part } = await sb.rpc("projet_calendrier_auto", { p: p.id });
-    const suite = part ? ` Son calendrier part ${new Date(part).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ")}, sauf si tu le changes ou le retiens.` : "";
+    if (part) await suivre(p, { calendrier_propose: calendrierDe(p, new Date(part).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })), calendrier_part: part });
+    const suite = part ? ` Son déroulé part ${new Date(part).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ")}, sauf si tu le changes ou le retiens.` : "";
     await noter(p, "cadrage", "client", (f.has("cadrage") ? "Réponses de cadrage complétées." : "Réponses de cadrage reçues.") + (J ? ` ${J} fichier${J > 1 ? "s" : ""} joint${J > 1 ? "s" : ""}.` : "") + suite, { message: Object.entries(r).map(([k, v]) => `${k} : ${v}`).join("\n") }); return rendre();
   }
   if (action === "relire") {
@@ -376,9 +379,10 @@ async function tournee() {
     const { data: pris } = await sb.from("projet_mail").update({ statut: "envoi" }).eq("id", m.id).eq("statut", "prevu").select("id").maybeSingle(); if (!pris) continue;
     if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
     // le travail est allé plus vite que le calendrier : annoncer des dates déjà passées n'aurait pas de sens
-    if (m.cle === "calendrier") { const F = await faits(p.id); if (F.has("brochure_ok") || F.has("bat") || F.has("livraison")) { await sb.from("projet_mail").update({ statut: "annule", erreur: "déjà dépassé par l'avancement" }).eq("id", m.id); await suivre(p, { calendrier_part: null }); continue; } }
+    if (m.cle === "calendrier") { const F = await faits(p.id); if (["brochure_ok", "bat", "livraison", ...(p.proc === "saison" ? [] : ["essai", "version"])].some((x) => F.has(x))) { await sb.from("projet_mail").update({ statut: "annule", erreur: "déjà dépassé par l'avancement" }).eq("id", m.id); await suivre(p, { calendrier: p.suivi?.calendrier ?? p.suivi?.calendrier_propose ?? null, calendrier_part: null }); continue; } }
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
     if (m.cle === "calendrier" && !p.suivi?.calendrier && p.suivi?.calendrier_propose) await suivre(p, { calendrier: p.suivi.calendrier_propose, calendrier_part: null });
+    if (m.cle === "calendrier") p.plan_ok = !!p.essai || OK.has("plan");
     if (m.corps) { p.suivi = { ...p.suivi, message: m.corps }; if (!m.corps.objet && m.repond) { const { data: q } = await sb.from("projet_evenement").select("detail").eq("projet_id", p.id).eq("cle", "question").eq("detail->>mid", m.repond).limit(1).maybeSingle(); if (q?.detail?.sujet) p.suivi.message = { ...m.corps, re: q.detail.sujet }; } }
     await facturesDe(p); if (m.cle === "virement" && !p.factures.length) p.sans_rib = true;
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
@@ -388,7 +392,7 @@ async function tournee() {
     const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: m.corps?.fac?.email ?? p.email, name: m.corps?.fac?.contact ?? p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, headers: { "Message-ID": await identifiant(CLE, "m", m.id), ...(m.repond ? { "In-Reply-To": m.repond, References: m.repond } : {}) }, subject: (p.essai && !p.suivi?.message?.re ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
     if (r.ok) { bilan.mails++; await sb.from("projet_mail").update({ statut: "envoye", envoye_le: new Date().toISOString(), objet: c.objet, html: c.html }).eq("id", m.id);
       if (fj) await sb.from("facture_emise").update({ envoyee_le: new Date().toISOString() }).eq("id", fj.id);
-      if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Calendrier envoyé.");
+      if (m.cle === "calendrier" && !(await faits(p.id)).has("calendrier")) await noter(p, "calendrier", "auto", "Déroulé envoyé, avec ses dates.");
       else if ((def.auto || /relance/.test(m.cle)) && m.cle !== "fill_facture") await noter(p, m.cle, "auto", `Mail envoyé : ${def.n.charAt(0).toLowerCase()}${def.n.slice(1)}.`); }
     else { const t = (await r.text()).slice(0, 200); await sb.from("projet_mail").update({ statut: "erreur", erreur: t }).eq("id", m.id); await noter(p, "erreur", "auto", `Un mail n'est pas parti (${def.n.toLowerCase()}).`, { message: t }); } }
   return bilan;
