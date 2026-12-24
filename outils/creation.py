@@ -16,6 +16,8 @@ d'abord ; « t » : douze mots au plus, compréhensible sans contexte ; « d » 
 Le site d'un client (projet de Studio ES) : une seule page HTML autonome, images et polices comprises, en rôle « site ». Elle est rangée à une adresse
 privée de studioes.fr, la même d'une version à l'autre ; les captures d'écran vont en « apercu ».
 Projet de Studio ES : « creation_prendre » rend « deja_livre », les étapes déjà faites de ce projet, avec dossier et cle pour « reprendre ».
+« modeles » : des créations réussies gardées par Ewen, à reprendre par leurs sources quand le métier est proche. On garde la structure et la technique,
+jamais l'idée, les textes ni les images : chaque client reçoit la sienne.
 Déclinaisons d'une saison (étape « livraison ») : plusieurs livrables, un .zip par événement et un pour le kit (25 Mo au plus chacun), avec un aperçu par .zip.
 Les deux portent la même clé « livrable » (kit-1, puis date-01, date-02… dans l'ordre des dates) et le même « libelle ». Les autres étapes : un seul PDF.
 Un livrable de texte seul n'a pas de « chemin ». Après « deposer » : commit, push, puis remplacer <SHA> dans le fichier SQL et l'exécuter.
