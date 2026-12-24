@@ -168,7 +168,7 @@
         if(dn) rang("message", neuf ? "Nouveau message" : "Le dernier message", dn.qui === "client" ? "Vous" : F ? "Fill" : "Ewen", String(dn.texte).replace(/\s+/g, " ").slice(0, 90));
         if(ul.children.length){ bref.appendChild(ul); var ac = racine.querySelectorAll(":scope>[data-v=accueil]"); racine.insertBefore(bref, ac[ac.length - 1].nextSibling); } }
       nav.appendChild(lg); V.forEach(function(q){ var b = B[q[0]] = h("button", {type:"button", onclick:function(){ aller(q[0]); }}, h("b", null, q[1]), h("small", {c:q[3] ? "vif" : null}, q[2])); nav.appendChild(b); }); nav.style.setProperty("--n", V.length); racine.appendChild(nav); racine.classList.add("pj-mn");
-      function voir(v, bouge){ var av0 = rg(racine.getAttribute("data-vue")), n = rg(v); racine.setAttribute("data-vue", v); racine.style.setProperty("--sens", n < av0 ? -1 : 1); nav.style.setProperty("--i", n); nav.setAttribute("data-b", n ? n === V.length - 1 ? "f" : "" : "d");
+      function voir(v, bouge){ racine.classList.remove("pj-bas"); var av0 = rg(racine.getAttribute("data-vue")), n = rg(v); racine.setAttribute("data-vue", v); racine.style.setProperty("--sens", n < av0 ? -1 : 1); nav.style.setProperty("--i", n); nav.setAttribute("data-b", n ? n === V.length - 1 ? "f" : "" : "d");
         V.forEach(function(q){ B[q[0]].setAttribute("aria-current", q[0] === v ? "page" : "false"); }); [].forEach.call(racine.children, function(x){ var w = x.getAttribute("data-v"); if(w) x.classList.toggle("pj-ho", w !== v); });
         if(v === "message" && neuf){ neuf = false; var m = B.message.querySelector("small"); m.className = ""; m.textContent = "à jour"; }
         var tc = document.querySelector("meta[name=theme-color]"); if(tc) tc.content = getComputedStyle(racine).getPropertyValue("--vc").trim(); if(bouge) scrollTo(0, 0); }
@@ -178,6 +178,8 @@
       /* glisser d'une feuille à l'autre, sauf sur ce qui se balaie déjà et au bord de l'écran */
       var t0 = null; racine.ontouchstart = function(e){ var t = e.touches[0]; t0 = e.touches.length > 1 || t.clientX < 28 || t.clientX > innerWidth - 28 || e.target.closest(".pj-ga,.pj-vi,textarea,input,.rx,.pj-im,.pj-br") ? null : [t.clientX, t.clientY, Date.now()]; };
       racine.ontouchend = function(e){ if(!t0 || !nav.isConnected) return; var t = e.changedTouches[0], x = t.clientX - t0[0], y = t.clientY - t0[1], ok = Math.abs(x) > 64 && Math.abs(x) > 2 * Math.abs(y) && Date.now() - t0[2] < 700; t0 = null; if(!ok) return; var n = rg(racine.getAttribute("data-vue")) + (x < 0 ? 1 : -1); if(V[n]) aller(V[n][0]); };
+      /* en descendant, la barre laisse la place à la lecture ; elle revient dès qu'on remonte, ou en bas de page */
+      var y0 = 0; onscroll = function(){ if(!nav.isConnected) return; var y = Math.max(0, scrollY), fin = innerHeight + y > document.documentElement.scrollHeight - 40; if(Math.abs(y - y0) < 8 && !fin) return; racine.classList.toggle("pj-bas", y > y0 && y > 90 && !fin); y0 = y; };
       voir("accueil");
     }
 

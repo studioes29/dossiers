@@ -102,7 +102,7 @@
 @media print{.pj-pl details:not([open])>p{display:block}}
 
 /* la page est une feuille, tenue par son onglet : même papier, même couleur, en bas sous le pouce */
-.pj-mn{--vc:#F3EDE0;--nh:76px;--bs:env(safe-area-inset-bottom,0px);align-content:start;gap:0;min-height:100svh;padding:0 0 calc(var(--nh) + var(--bs) + 26px);background:var(--pj-doux) var(--vc);background-blend-mode:multiply}
+.pj-mn{--vc:#F3EDE0;--nh:50px;--oh:42px;--bs:env(safe-area-inset-bottom,0px);align-content:start;gap:0;min-height:100svh;padding:0 0 calc(var(--nh) + var(--bs) + 26px);background:var(--pj-doux) var(--vc);background-blend-mode:multiply}
 .pj-mn[data-vue=deroule]{--vc:#E3DBCA}.pj-mn[data-vue=message]{--vc:#EBDFD0}.pj-mn[data-vue=pieces]{--vc:#DDDCD2}
 .pj-f.pj-mn{--vc:#E9E1FF}.pj-f.pj-mn[data-vue=deroule]{--vc:#DDD0FF}.pj-f.pj-mn[data-vue=message]{--vc:#F3E2DC}.pj-f.pj-mn[data-vue=pieces]{--vc:#EDE8DF}
 .pj .pj-ho{display:none!important}
@@ -112,10 +112,10 @@
 /* les coins bas de la feuille */
 .pj-nv::before,.pj-nv::after{content:"";position:absolute;bottom:calc(100% - 1px);width:17px;height:17px;background:radial-gradient(circle at 100% 0,transparent 16.5px,var(--nr) 17px)}.pj-nv::before{left:0}.pj-nv::after{right:0;transform:scaleX(-1)}
 /* l'onglet : il pend de la feuille et glisse avec elle */
-.pj-lg{position:absolute;left:16px;top:-1px;width:var(--w);height:62px;border-radius:0 0 18px 18px;background:var(--pj-doux) var(--vc);background-blend-mode:multiply;transform:translateX(calc(var(--i)*100%));transition:transform .42s cubic-bezier(.3,1.25,.4,1),background-color .25s}
+.pj-lg{position:absolute;left:16px;top:-1px;width:var(--w);height:var(--oh);border-radius:0 0 14px 14px;background:var(--pj-doux) var(--vc);background-blend-mode:multiply;transform:translateX(calc(var(--i)*100%));transition:transform .42s cubic-bezier(.3,1.25,.4,1),background-color .25s}
 .pj-lg::before,.pj-lg::after{content:"";position:absolute;top:0;width:14px;height:14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,var(--vc) 14px)}.pj-nv[data-b=d] .pj-lg::before,.pj-nv[data-b=f] .pj-lg::after{opacity:0}.pj-lg::before{right:100%}.pj-lg::after{left:100%;transform:scaleX(-1)}
-.pj .pj-nv button{position:relative;height:62px;padding:0 2px 3px;display:grid;align-content:center;justify-items:center;gap:3px;color:#F6F1E7;text-align:center;transition:color .2s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.pj-nv b{font:700 clamp(15px,4.2vw,17px)/1.1 var(--b);letter-spacing:-.035em}.pj-nv small{font:500 12.5px/1.2 var(--t);opacity:.74;white-space:nowrap}.pj-nv small.vif{opacity:1;padding:1px 7px 2px;margin-bottom:-2px;border-radius:6px;background:var(--co);color:#141414;font-weight:650}
+.pj .pj-nv button{position:relative;height:var(--nh);padding:0 2px calc(var(--nh) - var(--oh));display:grid;align-content:center;justify-items:center;gap:3px;color:#F6F1E7;text-align:center;transition:color .2s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pj-nv b{position:relative;font:700 clamp(14.5px,3.9vw,16px)/1.1 var(--b);letter-spacing:-.035em}.pj-nv small{font:500 12.5px/1.2 var(--t);opacity:.74;white-space:nowrap}.pj-nv small.vif{opacity:1;padding:1px 7px 2px;margin-bottom:-2px;border-radius:6px;background:var(--co);color:#141414;font-weight:650}
 .pj .pj-nv button[aria-current=page]{color:#141414}.pj .pj-nv button:active b{transform:scale(.95)}.pj .pj-nv button:focus-visible{outline-offset:-6px;border-radius:14px}
 /* répondre à une version : la barre se pose sur la feuille, au-dessus des onglets */
 .pj-mn .pj-br,.pj-mn .pj-br.ok{bottom:calc(var(--nh) + var(--bs) - 1px);left:50%;right:auto;width:min(100%,620px);transform:translateX(-50%);padding:8px;border-radius:0;box-shadow:none;background:var(--pj-doux) var(--vc);background-blend-mode:multiply}.pj-mn .pj-br form{max-width:none;padding:8px;border-radius:20px;background:var(--nr)}.pj-mn .pj-br.ok form{padding-top:16px}
@@ -123,6 +123,10 @@
 .pj-bf small{display:block;font-size:14px;line-height:1.3;color:var(--mu)}.pj-bf b{display:block;margin-top:2px;font:700 18px/1.25 var(--b);letter-spacing:-.03em}.pj-bf em{display:block;margin-top:2px;font-style:normal;font-size:15px;line-height:1.35;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pj-mn>.pj-s:not(.pj-ho){animation:pj-en .36s cubic-bezier(.2,.8,.2,1)}@keyframes pj-en{from{opacity:0;transform:translateX(calc(var(--sens,1)*34px))}}.pj-mn{overflow-x:clip}
 .pj-mn:has(textarea:focus,input:not([type=file]):focus) .pj-nv{display:none}
+/* sur téléphone, une seule ligne : ce qui attend devient un point, et la barre s'efface quand on descend */
+@media (max-width:639px){.pj-nv small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pj-nv b:has(+.vif)::after{content:"";position:absolute;top:-2px;left:calc(100% + 3px);width:8px;height:8px;border-radius:50%;background:var(--co)}
+.pj-nv{transition:transform .3s cubic-bezier(.2,.8,.2,1)}.pj-mn .pj-br{transition:transform .3s cubic-bezier(.2,.8,.2,1)}.pj-bas .pj-nv{transform:translate(-50%,calc(100% + 18px))}.pj-bas .pj-br:not(.ok){transform:translate(-50%,var(--nh))}}
+@media (min-width:640px){.pj-mn{--nh:70px;--oh:58px}}
 @media (min-width:640px){.pj-mn>footer{padding-inline:36px}}
 @media (prefers-reduced-motion:reduce){.pj-mn>.pj-s:not(.pj-ho){animation:none}.pj-lg{transition:none}}
 @media print{.pj-nv{display:none}.pj .pj-ho{display:block!important}}
