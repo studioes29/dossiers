@@ -33,6 +33,7 @@ const pub = (P) => P.type_client === "public";
 export const prixDe = (P) => { const d = P.devis ?? {}, t = Number(d.total) || 0, m = Number(d.mensuel) || 0; return t ? eur(t) + (m ? `, puis ${eur(m)} par mois` : "") : `${eur(m)} par mois`; };
 const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (P) => P.devis?.num ?? "261222-K7PM";
+const piece = (P) => P.proc === "pret" ? "commande" : "devis", Piece = (P) => maj(piece(P));
 const der = (P) => (P.suivi?.versions ?? []).slice(-1)[0] ?? {};
 
 /* Le déroulé du projet, étape par étape : qui fait quoi, et quand. Une seule source pour la page du client, le mail de départ et Hors-champ.
@@ -59,6 +60,9 @@ export const etapesDe = (P) => {
   if (P.proc === "site") return [e("cadrage", 1, "Vos réponses", "Ce que le site doit faire en premier, vos textes, vos photos, votre nom de domaine, vos horaires. S’il manque un texte, je l’écris.", "pour commencer"),
     e("version", 0, "La première version", "Un site complet qui se visite vraiment, à une adresse privée : textes rédigés, mise en page à votre identité, sur téléphone et sur ordinateur.", 7), e("version_ok", 1, "Votre relecture", relit, 8),
     e("corrections", 0, "Les corrections", "Vos remarques sont reprises une à une. Deux allers-retours sont compris.", 9), e("livraison", 0, "La mise en ligne", "Nom de domaine à votre nom, formulaire testé, mentions légales, site déclaré à Google.", 10), ...regle, ...suivi];
+  if (P.proc === "pret") return [e("cadrage", 1, "Vos ajustements", "Ce qui doit changer, vos photos, votre nom de domaine, vos horaires. Tout au même endroit.", "pour commencer"),
+    e("version", 0, "Le site ajusté", "Vos remarques reprises une à une, à une adresse privée, sur téléphone et sur ordinateur.", 5), e("version_ok", 1, "Votre relecture", relit, 7),
+    e("corrections", 0, "Les dernières corrections", "Deux séries d’ajustements sont comprises.", 9), e("livraison", 0, "La mise en ligne", "Nom de domaine à votre nom, formulaire testé, mentions légales, site déclaré à Google.", 10), ...suivi];
   if (P.proc === "outil") return [e("cadrage", 1, "Vos réponses", "Qui s’en sert, ce qu’il remplace, ce qui doit marcher dès le premier jour.", "pour commencer"),
     e("essai", 0, "L’écran d’essai", "Le geste principal, qui marche vraiment, avec vos mots et de faux exemples. On vérifie l’essentiel avant de construire le reste.", 5), e("essai_ok", 1, "Votre essai", "Vous l’ouvrez sur votre téléphone ou votre ordinateur, et vous dites ce qui gêne.", 7),
     e("version", 0, "La version complète", "Tout ce que décrit le devis, avec des données d’essai.", 15), e("version_ok", 1, "Vos tests", "Faites-la essayer à ceux qui s’en serviront. Deux allers-retours sont compris.", 17),
@@ -123,9 +127,9 @@ export const MAILS = {
     texte: [`Merci pour votre confiance. La facture ${F(P) ? "" : "d’acompte "}de ${eur(acompteDe(P))} ${P.sans_rib ? "vous parvient très vite" : "est jointe à ce message"}, avec les coordonnées bancaires. ${F(P) ? "On démarre" : "Je démarre"} dès que le virement arrive.`],
     prix: true, lignes: [...lignesDevis(P), [F(P) ? "À régler" : "Acompte à régler", eur(acompteDe(P))], ...(F(P) ? [] : [["Solde à la livraison", eur(soldeDe(P))], ...ligneSoiree(P)])],
     bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: ["Vous pouvez prendre un peu d’avance en répondant aux quelques questions de cadrage : c’est de là que part le calendrier.", ...signature(P)] }) },
-  facture_a: { n: "Facture d’acompte", f: (P) => { const p = P.suivi?.paye, f = numFac(P, ["acompte", "commande", "echeance"]); return { objet: `Votre facture${f ? " " + f.num : ""}, devis n° ${num(P)}`, titre: "Votre facture", suite: ech(objetDe(P)),
+  facture_a: { n: "Facture d’acompte", f: (P) => { const p = P.suivi?.paye, f = numFac(P, ["acompte", "commande", "echeance"]); return { objet: `Votre facture${f ? " " + f.num : ""}, ${piece(P)} n° ${num(P)}`, titre: "Votre facture", suite: ech(objetDe(P)),
     texte: [p ? `Voici la facture de votre règlement de ${eur(p)}, à garder pour votre comptabilité.` : `Voici la facture ${F(P) ? "" : "d’acompte "}de ${eur(acompteDe(P))}. Elle se règle par virement, les coordonnées bancaires sont dessus. ${F(P) ? "On démarre" : "Je démarre"} dès qu’il arrive.`],
-    lignes: [...(f ? [["Facture", ech(f.num)]] : []), ["Devis", ech(num(P))], ...(!p && f?.echeance ? [["À régler avant le", jourFr(f.echeance)]] : [])], bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: ["Elle doit aller à quelqu’un d’autre ? Répondez avec son adresse, je m’en occupe."] }; } },
+    lignes: [...(f ? [["Facture", ech(f.num)]] : []), [Piece(P), ech(num(P))], ...(!p && f?.echeance ? [["À régler avant le", jourFr(f.echeance)]] : [])], bouton: { libelle: "Ouvrir mon projet", lien: lien(P) }, apres: ["Elle doit aller à quelqu’un d’autre ? Répondez avec son adresse, je m’en occupe."] }; } },
   facture_mois: { n: "Facture du mois", f: (P) => { const f = numFac(P, ["echeance", "suivi"]); return { objet: `Votre facture${f ? " " + f.num : ""} est réglée`, titre: "Votre facture du mois", suite: "déjà réglée", texte: [`Le prélèvement${f ? ` de ${eur(f.montant)}` : ""} est bien passé, merci. La facture est jointe à ce message, vous n’avez rien à faire.`], bouton: { libelle: "Ouvrir mon projet", lien: lien(P) } }; } },
   // Fill, une facture par période : payable par carte (lien personnel) ou par virement ; X vient de la base (fill_a_envoyer)
   fill_facture: { n: "Facture Fill", auto: 1, f: (P) => { const X = P.suivi?.message?.fac ?? { num: "F-2027-012", quoi: "abonnement", montant: 990, echeance: "2027-01-23", du: "2027-01-23", au: "2027-02-22", unites: 35, formule: "Régulier", lien: "https://fill.studioes.fr/reglement/" };

@@ -255,7 +255,7 @@
       var Q = QUESTIONS[D.proc] || QUESTIONS.message; titre(y, "Quelques questions", "une seule fois");
       y.appendChild(h("p", null, "Laissez vide ce que vous ne savez pas encore. Vos réponses sont gardées sur cet appareil jusqu'à l'envoi."));
       var f = h("form", {novalidate:true}), cle = "pj-" + (D.jeton || ""), garde = {}; if(api) try{ garde = JSON.parse(localStorage.getItem(cle) || "{}"); }catch(e){}
-      Q.forEach(function(q, n){ f.appendChild(champ("q" + n, q[0], q[1], garde["q" + n] || (n === 0 && D.proc === "photo" ? [s.date ? jour(s.date, 1).replace(/\u00a0/g, " ") : "", s.lieu].filter(Boolean).join(", ") : ""), {long:!q[2]})); });
+      Q.forEach(function(q, n){ f.appendChild(champ("q" + n, q[0], q[1], garde["q" + n] || (n === 0 && D.proc === "photo" ? [s.date ? jour(s.date, 1).replace(/\u00a0/g, " ") : "", s.lieu].filter(Boolean).join(", ") : D.proc === "pret" && n === 2 && D.domaine || ""), {long:!q[2]})); });
       f.addEventListener("input", function(){ var v = {}; Q.forEach(function(q, n){ v["q" + n] = f.elements["q" + n].value; }); try{ localStorage.setItem(cle, JSON.stringify(v)); }catch(e){} });
       var bt = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Envoyer mes réponses"), fl()), dp = depot(), er0 = h("p", {c:"pj-er", role:"alert", hidden:true}); f.appendChild(dp); f.appendChild(er0); f.appendChild(bt);
       f.appendChild(h("a", {c:"pj-t", href:CAL, target:"_blank", rel:"noopener"}, "Plutôt en parler : choisir un créneau"));
