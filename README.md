@@ -20,19 +20,15 @@ Dossiers Fill : voir `README-fill.md`. Bon de commande en ligne : `signer/` et `
 
 Pour modifier un dossier chiffré : `python3 outils/dossier.py lire <slug> --cle <clé> > /tmp/<slug>.json`, modifier, puis `python3 outils/dossier.py ecrire <slug> /tmp/<slug>.json --cle <clé>` (même clé : le lien envoyé reste valable).
 
-> Depuis le 23 décembre 2026, le dossier de saison suit README-saison.md.
+## Dossiers de saison et d'audit
 
-## Dossier de saison (`_modele-saison/`, 21 décembre 2026)
+Modèles en service depuis le 23 décembre 2026 : `_modele-saison3/` et `_modele-audit3/`, décrits dans `README-saison.md` (outils `outils/saison.py` et `outils/audit.py`). Dossier « outil » : `README-outil.md`.
 
-Objet personnel des messages Saison aux lieux culturels : la page reprend studioes.fr (CSS du site dans `assets/saison.css`, `assets/saison-socle.js`), seule la rubrique « Un exemple » change d'un lieu à l'autre. Même circuit : copier `_modele-saison/index.html` dans `<slug>/index.html`, écrire le JSON en clair hors du dépôt, puis `python3 outils/dossier.py ecrire <slug> <fichier.json>`. Champs : `expire`, `titre`, `fil` (« Pour … »), `sousTitre`, `lead`, `supports` (HTML des quatre `figure` : affiche A3, publication 4:5, story 9:16, bannière 3:1, images en data URI), `css` (styles des supports, polices auto-hébergées dans `assets/saison/f/`), `objet` (objet du mail de contact), `mention` (pied de page, droits des images). Rendu par `assets/saison.js`.
-
-## Fiche avant audit (`_modele-audit/`, 20 décembre 2026)
-
-Objet personnel des messages Audit aux directions générales : une page, dans la charte de la commune, qui relève sur son site cinq tâches récurrentes de services différents (pas seulement des démarches), avec le temps estimé et ce qu'un outil changerait, puis le prix de l'audit. Même circuit que les autres dossiers : copier `_modele-audit/index.html` dans `<slug>/index.html`, écrire le JSON en clair hors du dépôt, puis `python3 outils/dossier.py ecrire <slug> <fichier.json>`. Champs : `nom` (« la Ville de … »), `site`, `date`, `expire`, `theme` {`noir`, `accent`, `accent2`, `gris`, `police` (Google Fonts)}, `titre`, `lead` (le total en `**gras**`), `taches` : 5 {`service`, `titre`, `temps`, `unite`, `vu`, `outil`}, `audit` {`titre`, `texte`, `lignes` [[libellé, prix]], `bouton`, `lien`}, `pied` (facultatif). Thème, champs facultatifs : `poids` (graisses Google Fonts, défaut `400;700;900`, à réduire pour une police sans 900, ex. Ubuntu `400;700`), `chiffre` (couleur des temps, défaut `accent`, à foncer quand l'accent est clair), `surAccent` (texte du bouton, défaut blanc). Rendu par `assets/audit.js` et `assets/audit.css`.
+`_modele-saison/` et `_modele-audit/` restent en place pour les dossiers déjà envoyés. Ils ne servent plus à aucun nouveau dossier.
 
 ## Dossier photo : le plan de prise de vue d'abord (9 décembre 2026)
 
-Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`sous`, `intro` (une phrase), `vues` : [{`t`, `texte`}] (une ligne par image à faire, avec leurs lieux et leurs produits), `prix` (« À partir de 250 €. »), `inclus`, `objet` (objet du mail de réponse)}. La rubrique s'affiche en premier, avant les constats, avec le bouton « Bloquer une date par e-mail ». `accroche` : une phrase qui dit ce qu'il y a en dessous.
+Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`sous`, `intro` (une phrase), `vues` : [{`t`, `texte`}] (une ligne par image à faire, avec leurs lieux et leurs produits), `prix` (le prix du site), `inclus`, `objet` (objet du mail de réponse)}. La rubrique s'affiche en premier, avant les constats, avec le bouton « Bloquer une date par e-mail ». `accroche` : une phrase qui dit ce qu'il y a en dessous.
 
 ## Mesure du parcours (`assets/mesure.js`, 21 décembre 2026)
 
