@@ -154,24 +154,30 @@
       api(demande).then(function(r){ if(!r.contenu) return fin("Le PDF n'est pas passé. Réessayer"); var c = atob(r.contenu), o = new Uint8Array(c.length), n = 0; for(; n < c.length; n++) o[n] = c.charCodeAt(n);
         var u = URL.createObjectURL(new Blob([o], {type:"application/pdf"})), l = h("a", {href:u, download:r.nom}); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); fin(); }, function(){ fin("Le PDF n'est pas passé. Réessayer"); }); }
 
-    /* le menu : la page s'ouvre sur un tableau de bord, chaque rubrique a sa vue. Le bouton retour du téléphone revient à l'accueil. */
+    /* la page est une feuille, tenue par son onglet, en bas, sous le pouce. Chaque onglet dit ce qu'il contient en ce moment.
+       On le touche, ou on glisse d'une feuille à l'autre ; le bouton retour du téléphone revient à l'accueil. */
     function menu(){
-      var V = [["accueil", "Accueil"], ["deroule", "Déroulé"], ["message", "Messages"], ["pieces", "Pièces"]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); }), dn = (D.fil || []).slice(-1)[0], neuf = !!(dn && dn.qui === "toi" && dn.le > (s.fil_vu || "")), nav = h("nav", {c:"pj-nv", "aria-label":"Votre projet"}), B = {};
-      [].forEach.call(racine.children, function(x){ if(x.tagName !== "FOOTER") x.setAttribute("data-v", x.id === "deroule" || x.id === "message" || x.id === "pieces" ? x.id : "accueil"); });
-      /* en bref : ce qui vient, le dernier message, les pièces */
-      var P = (D.plan || []), av = -1; P.forEach(function(q, n){ if(E[q.k] || q.k === "corrections" && E.version_ok) av = n; }); var pr = P[av + 1], nbf = FAC().length, bref = h("section", {c:"pj-s pj-2e", "data-v":"accueil"}), ul = h("ul", {c:"pj-bf"});
-      function FAC(){ return D.factures || []; }
-      function rang(v, t, d, m){ return h("li", null, h("button", {type:"button", onclick:function(){ aller(v); }}, h("span", null, h("small", null, t), h("b", null, d), m ? h("em", null, m) : null), fl())); }
-      if(pr && B2("deroule")) ul.appendChild(rang("deroule", pr.q ? "À vous" : "Prochaine étape", pr.t, pr.d ? maj((pr.q ? "avant le " : "") + jourL(pr.d).replace(/ \d{4}$/, "")) : maj(pr.w || "")));
-      ul.appendChild(rang("message", neuf ? "Nouveau message" : "Messages", dn ? (dn.qui === "client" ? "Vous" : F ? "Fill" : "Ewen") : "Une question ?", dn ? String(dn.texte).replace(/\s+/g, " ").slice(0, 90) : "Réponse sous 48 heures"));
-      ul.appendChild(rang("pieces", "Vos pièces", "Devis" + (nbf ? " et facture" + (nbf > 1 ? "s" : "") : ""), "Toujours là, à télécharger"));
-      function B2(v){ return V.some(function(q){ return q[0] === v; }); }
-      titre(bref, "En bref", "où en est votre projet"); bref.appendChild(ul); var ac = [].filter.call(racine.children, function(x){ return x.getAttribute("data-v") === "accueil" && x.classList.contains("pj-s"); }), dern = ac[ac.length - 1]; racine.insertBefore(bref, dern.nextSibling);
-      V.forEach(function(q){ B[q[0]] = h("button", {type:"button", onclick:function(){ aller(q[0]); }}, q[1]); if(q[0] === "message" && neuf) B[q[0]].appendChild(h("i", {"aria-label":"nouveau"})); nav.appendChild(B[q[0]]); }); racine.insertBefore(nav, racine.firstChild); racine.classList.add("pj-mn");
-      function voir(v, bouge){ racine.setAttribute("data-vue", v); V.forEach(function(q){ B[q[0]].setAttribute("aria-current", q[0] === v ? "page" : "false"); }); [].forEach.call(racine.children, function(x){ var w = x.getAttribute("data-v"); if(w) x.classList.toggle("pj-ho", w !== v); }); if(v === "message"){ var i = B.message.querySelector("i"); if(i) i.remove(); } if(bouge) scrollTo(0, 0); }
-      function aller(v){ if(v === racine.getAttribute("data-vue")) return scrollTo({top:0, behavior:"smooth"}); try{ history[racine.getAttribute("data-vue") === "accueil" ? "pushState" : "replaceState"]({v:v}, "", location.href); }catch(e){} voir(v, 1); }
-      var mr = racine.querySelector(".pj-mr"); if(mr) mr.remove(); racine._aller = aller;
-      onpopstate = function(e){ voir(e.state && e.state.v || "accueil", 1); };
+      var dn = (D.fil || []).slice(-1)[0], neuf = !!(dn && dn.qui === "toi" && dn.le > (s.fil_vu || "")), P = D.plan || [], av = -1, FA = D.factures || [], fini = E.livraison || s.livraison;
+      P.forEach(function(q, n){ if(E[q.k] || q.k === "corrections" && E.version_ok) av = n; }); var pr = P[av + 1], np = 1 + FA.length + (s.versions || []).filter(function(v){ return v !== der || !relire; }).length + (s.documents || []).length;
+      var toi = relire || !E.cadrage, V = [["accueil", "Accueil", toi ? "à vous" : fini ? "tout est là" : "en cours", toi], ["deroule", "Déroulé", Math.min(av + 2, P.length) + " sur " + P.length], ["message", "Messages", neuf ? "nouveau" : dn ? dn.qui === "client" ? "envoyé" : "à jour" : "nous écrire", neuf], ["pieces", "Pièces", np + (np > 1 ? " fichiers" : " fichier")]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); });
+      var nav = h("nav", {c:"pj-nv", "aria-label":"Votre projet"}), lg = h("i", {c:"pj-lg", "aria-hidden":"true"}), B = {}, rg = function(v){ return V.map(function(q){ return q[0]; }).indexOf(v); };
+      [].forEach.call(racine.children, function(x){ x.setAttribute("data-v", x.tagName === "FOOTER" ? "message" : x.id === "deroule" || x.id === "message" || x.id === "pieces" ? x.id : "accueil"); });
+      /* en bref : seulement quand rien ne presse, ce qui vient et le dernier mot échangé */
+      if(!toi){ var bref = h("section", {c:"pj-s", "data-v":"accueil"}), ul = h("ul", {c:"pj-bf"}), rang = function(v, t, d, m){ ul.appendChild(h("li", null, h("button", {type:"button", onclick:function(){ aller(v); }}, h("span", null, h("small", null, t), h("b", null, d), m ? h("em", null, m) : null), fl()))); };
+        if(pr && rg("deroule") > 0 && !fini) rang("deroule", pr.q ? "Ensuite, à vous" : "La prochaine étape", pr.t, pr.d ? maj((pr.q ? "avant le " : "") + jourL(pr.d).replace(/ \d{4}$/, "")) : maj(pr.w || ""));
+        if(dn) rang("message", neuf ? "Nouveau message" : "Le dernier message", dn.qui === "client" ? "Vous" : F ? "Fill" : "Ewen", String(dn.texte).replace(/\s+/g, " ").slice(0, 90));
+        if(ul.children.length){ bref.appendChild(ul); var ac = racine.querySelectorAll(":scope>[data-v=accueil]"); racine.insertBefore(bref, ac[ac.length - 1].nextSibling); } }
+      nav.appendChild(lg); V.forEach(function(q){ var b = B[q[0]] = h("button", {type:"button", onclick:function(){ aller(q[0]); }}, h("b", null, q[1]), h("small", {c:q[3] ? "vif" : null}, q[2])); nav.appendChild(b); }); nav.style.setProperty("--n", V.length); racine.appendChild(nav); racine.classList.add("pj-mn");
+      function voir(v, bouge){ var av0 = rg(racine.getAttribute("data-vue")), n = rg(v); racine.setAttribute("data-vue", v); racine.style.setProperty("--sens", n < av0 ? -1 : 1); nav.style.setProperty("--i", n); nav.setAttribute("data-b", n ? n === V.length - 1 ? "f" : "" : "d");
+        V.forEach(function(q){ B[q[0]].setAttribute("aria-current", q[0] === v ? "page" : "false"); }); [].forEach.call(racine.children, function(x){ var w = x.getAttribute("data-v"); if(w) x.classList.toggle("pj-ho", w !== v); });
+        if(v === "message" && neuf){ neuf = false; var m = B.message.querySelector("small"); m.className = ""; m.textContent = "à jour"; }
+        var tc = document.querySelector("meta[name=theme-color]"); if(tc) tc.content = getComputedStyle(racine).getPropertyValue("--vc").trim(); if(bouge) scrollTo(0, 0); }
+      function aller(v){ var ici = racine.getAttribute("data-vue"); if(v === ici) return scrollTo({top:0, behavior:"smooth"}); try{ history[ici === "accueil" ? "pushState" : "replaceState"]({v:v}, "", location.href); }catch(e){} voir(v, 1); }
+      racine._neuf = function(){ if(racine.getAttribute("data-vue") === "message") return; neuf = true; var m = B.message.querySelector("small"); m.className = "vif"; m.textContent = "nouveau"; };
+      var mr = racine.querySelector(".pj-mr"); if(mr) mr.remove(); racine._aller = aller; onpopstate = function(e){ if(nav.isConnected) voir(e.state && e.state.v || "accueil", 1); };
+      /* glisser d'une feuille à l'autre, sauf sur ce qui se balaie déjà et au bord de l'écran */
+      var t0 = null; racine.ontouchstart = function(e){ var t = e.touches[0]; t0 = e.touches.length > 1 || t.clientX < 28 || t.clientX > innerWidth - 28 || e.target.closest(".pj-ga,.pj-vi,textarea,input,.rx,.pj-im,.pj-br") ? null : [t.clientX, t.clientY, Date.now()]; };
+      racine.ontouchend = function(e){ if(!t0 || !nav.isConnected) return; var t = e.changedTouches[0], x = t.clientX - t0[0], y = t.clientY - t0[1], ok = Math.abs(x) > 64 && Math.abs(x) > 2 * Math.abs(y) && Date.now() - t0[2] < 700; t0 = null; if(!ok) return; var n = rg(racine.getAttribute("data-vue")) + (x < 0 ? 1 : -1); if(V[n]) aller(V[n][0]); };
       voir("accueil");
     }
 
@@ -213,7 +219,7 @@
       L.forEach(function(q, n){ if(fait(q)) der = n; }); z.id = "deroule"; titre(z, "Étape par étape", dates ? "le déroulé, avec ses dates" : "le déroulé de votre projet");
       L.forEach(function(q, n){ var f = n <= der, c = n === der + 1, d = q.d ? jourL(q.d).replace(/ \d{4}$/, "") : q.w || "";
         ol.appendChild(h("li", {c:f ? "f" : c ? "c" : null}, h("details", {open:c}, h("summary", null, h("i", null, f ? ok() : String(n + 1)), h("span", null, h("b", null, q.t), h("small", null, maj(f ? "fait" : q.q && q.d ? "avant le " + d : d))), q.q && !f ? h("em", null, "À vous") : null), q.x ? h("p", null, typo(q.x)) : null))); });
-      z.appendChild(ol); z.appendChild(h("p", {c:"pj-m"}, dates ? "Un retour plus tard que prévu décale la suite d'autant. Une date tombe mal ? Écrivez-le ici, on la déplace." : jours ? "En jours ouvrés, à partir de vos réponses. Les dates exactes arrivent juste après." : ""));
+      z.appendChild(ol); z.appendChild(h("p", {c:"pj-m"}, dates ? "Un retour plus tard que prévu décale la suite d'autant. Une date tombe mal ? Écrivez-moi, on la déplace." : jours ? "En jours ouvrés, à partir de vos réponses. Les dates exactes arrivent juste après." : ""));
     }
 
     function suivi(m){
@@ -315,7 +321,7 @@
         function rate(m){ L.splice(L.indexOf(prov), 1); ta.value = t; J = P; joints(); peindre(); dire(m || "Le message n'est pas parti. Réessayez."); }
         api({action:"question", texte:t, pieces:P.map(function(q){ return q.id; })}).then(function(r){ if(r.erreur) return rate(r.erreur); try{ localStorage.removeItem(cle); }catch(e){} L = D.fil = r.fil || L; prov.att = 0; peindre(); vivre(); }, function(){ rate(); }); });
       /* page ouverte : la réponse se pose toute seule dans le fil */
-      function vivre(){ clearInterval(question.t); if(!api) return; var n = 0; question.t = setInterval(function(){ if(!x.isConnected || ++n > 160) return clearInterval(question.t); if(document.hidden || bt.disabled && ta.value.trim().length > 1) return; api({action:"fil"}).then(function(r){ var N = r.fil || []; if(!N.length || N.length <= L.length || !x.isConnected) return; var vus = L.map(function(e){ return e.id; }); L = D.fil = N; peindre(N.filter(function(e){ return vus.indexOf(e.id) < 0; }).map(function(e){ return e.id; })); var bm = racine.querySelector(".pj-nv button:nth-last-child(2)"); if(bm && racine.getAttribute("data-vue") !== "message" && !bm.querySelector("i")) bm.appendChild(h("i", {"aria-label":"nouveau"})); }, function(){}); }, 15000); }
+      function vivre(){ clearInterval(question.t); if(!api) return; var n = 0; question.t = setInterval(function(){ if(!x.isConnected || ++n > 160) return clearInterval(question.t); if(document.hidden || bt.disabled && ta.value.trim().length > 1) return; api({action:"fil"}).then(function(r){ var N = r.fil || []; if(!N.length || N.length <= L.length || !x.isConnected) return; var vus = L.map(function(e){ return e.id; }); L = D.fil = N; peindre(N.filter(function(e){ return vus.indexOf(e.id) < 0; }).map(function(e){ return e.id; })); if(racine._neuf) racine._neuf(); }, function(){}); }, 15000); }
       if(L.length) vivre();
       /* une réponse l'attend : un raccourci en haut de page */
       if(der && der.qui === "toi" && der.le > (s.fil_vu || "")){ var pr = racine.querySelector(".pj-1"); if(pr) pr.appendChild(h("button", {c:"pj-mr", type:"button", onclick:function(){ x.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }}, h("span", null, h("b", null, moiE === "Fill" ? "Fill vous a écrit" : "Ewen vous a écrit"), h("small", null, String(der.texte).slice(0, 120))), fl())); }
