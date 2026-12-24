@@ -33,6 +33,14 @@ export async function traiterMail(sb: any, cle: string, item: any, octets: Map<s
     const { data: r, error } = await sb.rpc("projet_agir", { p: e.projet_id, action: "mail", d: { cle: "message", etape: "reponse", texte: "Réponse envoyée depuis ta boîte mail.", suivi: { message: { objet: "", texte: t } } } }); if (error) throw new Error(error.message);
     return r?.ok ? "reponse" : "refuse"; }
   if (automatique(mail, { adressesFill: EWEN })) return "automatique";
+  // un abonné Fill répond à un message de son espace : sa réponse rejoint le fil de la demande
+  const dem = refs[0]?.genre === "d" ? refs[0].id : refs.length ? null : (await sb.rpc("demande_de_mail", { p_email: mail.de, p_sujet: mail.sujet })).data;
+  if (dem) { const { data: d } = await sb.from("demande").select("organisation_id").eq("id", dem).maybeSingle();
+    if (d) { const T = texteUtile(mail.texte, mail.sujet, mail.nom ?? ""), { gardees, ecartees } = trierPieces(mail.pieces), rangees: { nom: string; chemin: string }[] = [], ko = ecartees.map((x: any) => x.nom);
+      for (const [n, q] of gardees.slice(0, 10).entries()) { const o = octets.get(q.jeton!), chemin = `${d.organisation_id}/${dem}/${Date.now() + n}-${String(q.nom).normalize("NFD").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80)}`, ext = (/\.([a-z0-9]{2,5})$/i.exec(q.nom)?.[1] ?? "").toLowerCase();
+        if (o && o.length < 24e6 && !(await sb.storage.from("fichiers").upload(chemin, o, { contentType: TYPES[ext] ?? "application/octet-stream" })).error) rangees.push({ nom: q.nom, chemin }); else ko.push(q.nom); }
+      const { data: r, error } = await sb.rpc("demande_reponse_mail", { p_demande: dem, p_email: mail.de, p_nom: mail.nom ?? "", p_texte: [T, ko.length ? `(Non joint, resté dans la boîte mail : ${ko.join(", ")})` : ""].filter(Boolean).join("\n\n"), p_pieces: rangees });
+      if (error) throw new Error(error.message); if (r === "demande" || r === "vide") return r; } }
   let p: any = null; const m = refs.find((x) => x.genre === "m");
   if (m) { const { data } = await sb.from("projet_mail").select("projet_id").eq("id", m.id).maybeSingle(); if (data) p = (await sb.from("projet").select("*").eq("id", data.projet_id).maybeSingle()).data; }
   if (!p) { const j = /dossiers\.studioes\.fr\/projet\/[^\s"<>]*#([A-Za-z0-9]{20,40})/.exec(`${mail.texte}\n${item.RawHtmlBody ?? ""}`)?.[1]; if (j) p = (await sb.from("projet").select("*").eq("jeton", j).maybeSingle()).data; }
@@ -51,7 +59,8 @@ export async function traiterMail(sb: any, cle: string, item: any, octets: Map<s
 export async function relever(sb: any, cle: string) {
   const user = (Deno.env.get("CONTACT_SMTP_USER") ?? "").trim() || "contact@studioes.fr", pass = Deno.env.get("CONTACT_SMTP_PASS") ?? ""; if (!pass) return { erreur: "boîte non réglée" };
   const { data: projets } = await sb.from("projet").select("id, email, statut, suivi, structure, contact, maj").not("email", "is", null).gte("maj", new Date(Date.now() - 180 * 864e5).toISOString()).neq("statut", "perdu").order("maj", { ascending: false }).limit(400);
-  const adresses = [...new Set((projets ?? []).map((x: any) => String(x.email).toLowerCase()))].filter((a: any) => /^[a-z0-9._%+'-]+@[a-z0-9.-]+$/.test(a) && !EWEN.includes(a)) as string[]; if (!adresses.length) return { mails: [] };
+  const { data: abo } = await sb.rpc("abonnes_adresses");
+  const adresses = [...new Set([...(projets ?? []).map((x: any) => String(x.email).toLowerCase()), ...((abo ?? []) as any[]).map((x) => String(x?.abonnes_adresses ?? x))])].filter((a: any) => /^[a-z0-9._%+'-]+@[a-z0-9.-]+$/.test(a) && !EWEN.includes(a)) as string[]; if (!adresses.length) return { mails: [] };
   const { data: dep } = await sb.from("reglage").select("valeur").eq("cle", "courrier_depuis").maybeSingle(), depart = Date.parse(dep?.valeur ?? "") || Date.now();
   const imap = new Imap(), bilan: string[] = [], garde = setTimeout(() => imap.fermer(), 90e3);
   try {
