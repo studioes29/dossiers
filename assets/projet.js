@@ -8,7 +8,7 @@
     saison:[["Commande","accord"],["Cadrage","cadrage"],["Direction","direction_ok"],["Brochure","brochure_ok"],["Bon à tirer","bat_ok"],["Déclinaisons","livraison"]],
     photo:[["Date réservée","accord"],["Déroulé","cadrage"],["Reportage","reportage"],["Photos","livraison"]],
     site:[["Commande","accord"],["Contenus","cadrage"],["Première version","version_ok"],["En ligne","livraison"]],
-    pret:[["Commande","acompte"],["Ajustements","cadrage"],["Version corrigée","version_ok"],["En ligne","livraison"]],
+    pret:[["Commande","acompte"],["Ajustements","cadrage"],["Site ajusté","version_ok"],["En ligne","livraison"]],
     outil:[["Commande","accord"],["Contexte","cadrage"],["Écran d'essai","essai_ok"],["Version complète","version_ok"],["En service","livraison"]],
     audit:[["Commande","accord"],["Questions","cadrage"],["Sur place","visite"],["Fiches","livraison"],["Restitution","restitution"]],
     fill:[["Accord","accord"],["Première demande","premiere"],["Première livraison","livraison"]],
