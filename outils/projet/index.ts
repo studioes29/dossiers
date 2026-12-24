@@ -360,6 +360,11 @@ async function tournee() {
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
   }
+  // la fin d'un relais : deux semaines avant, puis le jour même
+  try { const { data: fins } = await sb.rpc("relais_fins");
+    for (const x of (fins ?? []) as any[]) { const p = (act ?? []).find((y: any) => y.id === x.projet), a = (k: string) => (p?.projet_evenement ?? []).some((y: any) => y.cle === k && Date.parse(y.le) > Date.parse(x.fin) - 20 * 864e5), J = Math.round((Date.parse(x.fin) - Date.parse(auj)) / 864e5); if (!p || a("livraison")) continue;
+      if (J <= 14 && J > 0 && !a("rappel_fin")) await noter(p, "rappel_fin", "auto", `Le relais se termine le ${jourFr(x.fin)}. Prolonger, ou préparer la passation ? Le message est prêt.`);
+      if (J <= 0 && !a("rappel_passation")) await noter(p, "rappel_passation", "auto", "Dernier jour du relais : accès, fichiers sources et calendrier à remettre."); } } catch (e) { console.error("fins de relais", e); }
   await facturerFill(null).catch((e) => console.error("factures Fill", e));
   // PDF pas encore fabriqués (un avoir demandé dans Hors-champ, une coupure)
   const { data: np } = await sb.from("facture_emise").select("id").is("pdf", null).limit(10); for (const x of np ?? []) await pdfFacture(x.id).catch((e) => console.error("pdf facture", e));
