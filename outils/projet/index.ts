@@ -70,7 +70,7 @@ const planOk = async (p: P) => !!p.essai || !!(await sb.from("projet_modele").se
 const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, [, FIL, JO, LI, PO] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p)]); return { fil: FIL, /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO ? planDe(p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo, fin: s.suivi_fin ?? null, proche: finSuivi(), reste: !!s.suivi_reste } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -136,6 +136,29 @@ async function confirmerSuivi(p: P, session: string) {
 }
 
 // chaque prélèvement suivant (mensualité ou suivi), annoncé par le webhook Stripe : une facture réglée, envoyée au client
+// arrêter le suivi : un mois de préavis. Le mois déjà réglé est le dernier prélevé, l'hébergement est tenu jusqu'à la date.
+// Des mensualités encore dues continuent : cet échéancier se reprend à la main chez Stripe, Ewen est prévenu.
+const finSuivi = () => { const [a, m, j] = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).split("-").map(Number), d = new Date(Date.UTC(a, m, j)); if (d.getUTCMonth() !== m % 12) d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+async function arreterSuivi(p: P, qui: string, voulue?: unknown, mot = "") {
+  if (!suiviDe(p) || p.suivi?.suivi_fin) return;
+  const fin = /^\d{4}-\d{2}-\d{2}$/.test(String(voulue ?? "")) && String(voulue) > new Date().toISOString().slice(0, 10) ? String(voulue) : finSuivi(), abo = p.suivi?.suivi_abo; let note = "", reste = false;
+  if (abo) {
+    const fois = Number(p.suivi?.accord?.fois ?? p.champs?.fois ?? 0), { count } = await sb.from("facture_emise").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("quoi", "echeance");
+    if (fois > 1 && (count ?? 0) < fois) { reste = true; note = ` Il lui reste ${fois - (count ?? 0)} mensualité${fois - (count ?? 0) > 1 ? "s" : ""} : retire seulement la ligne « suivi » de son abonnement chez Stripe.`; }
+    else try { await stripe().subscriptions.update(abo, { cancel_at_period_end: true }); note = " Plus aucun prélèvement."; }
+    catch (e) { console.error("arrêt suivi", e); note = " Stripe n'a pas répondu : arrête son prélèvement à la main."; }
+  } else if (suiviDe(p) === "facture") note = " La dernière facture court jusqu'à cette date.";
+  await suivre(p, { suivi_fin: fin, suivi_reste: reste || null });
+  await noter(p, "resiliation", qui, `${qui === "client" ? "Il arrête le suivi" : "Suivi arrêté"} : fin le ${jourFr(fin, true)}.${note}`, mot ? { message: mot } : {}, qui === "client" || /Stripe/.test(note)); await prevoir(p, "suivi_fin");
+}
+async function garderSuivi(p: P, qui: string) {
+  const fin = p.suivi?.suivi_fin; if (!fin || fin < new Date().toISOString().slice(0, 10)) return; let note = "", abo = p.suivi?.suivi_abo ?? null;
+  if (abo && !p.suivi?.suivi_reste) try { const s = await stripe().subscriptions.retrieve(abo); if (s.status === "canceled") { abo = null; note = " Le prélèvement était déjà clos : il le réactive depuis sa page."; } else await stripe().subscriptions.update(abo, { cancel_at_period_end: false }); }
+  catch (e) { console.error("reprise suivi", e); note = " Stripe n'a pas répondu : vérifie son prélèvement."; }
+  await suivre(p, { suivi_fin: null, suivi_reste: null, suivi_abo: abo, ...(abo ? {} : { carte: null }) }); await annuler(p, "suivi_fin");
+  await noter(p, "poursuite", qui, `Le suivi continue, la fin prévue le ${jourFr(fin, true)} est annulée.${note}`, {}, qui === "client" || !!note);
+}
+
 async function prelevement(b: any) {
   const uuid = (x: unknown) => /^[0-9a-f-]{36}$/.test(String(x ?? "")) ? String(x) : null; let id = uuid(b.projet), p: P = null;
   // un site « déjà fait » commandé en ligne : sa fiche se retrouve par la commande
@@ -238,6 +261,12 @@ async function page(req: Request, b: any) {
         success_url: `${PAGE}?suivi={CHECKOUT_SESSION_ID}${ancre(p)}`, cancel_url: `${PAGE}${ancre(p)}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 });
       await suivre(p, { session_suivi: s.id }); return json({ url: s.url });
     } catch (e) { console.error("suivi", e); return json({ erreur: "La page de paiement ne s'ouvre pas pour le moment. Réessayez dans un instant." }, 502); }
+  }
+  // le client arrête son suivi, ou change d'avis avant la date
+  if (action === "arreter_suivi" || action === "garder_suivi") {
+    if (!f.has("livraison") || !suiviDe(p)) return rendre();
+    if (action === "arreter_suivi") { if (!p.suivi?.suivi_fin && b.fin && b.fin !== finSuivi()) return json({ erreur: "La date a changé : rechargez la page." }, 409); await arreterSuivi(p, "client", undefined, net(b.mot, 2000)); } else await garderSuivi(p, "client");
+    return rendre();
   }
   // logo, photos, textes : le client les dépose depuis sa page, sans passer par un service de transfert
   if (action === "joindre" || action === "retirer") {
@@ -360,11 +389,16 @@ async function tournee() {
     if (p.suivi?.suite_le && p.suivi.suite_le <= auj && !a("rappel_suite")) await noter(p, "rappel_suite", "auto", "C'est le moment de reprendre contact.");
     if (p.suivi?.date && p.proc === "photo" && a("cadrage") && !a("recap_prevu") && (Date.parse(p.suivi.date) - Date.now()) / 864e5 < 7.5 && p.suivi.date > auj) { await noter(p, "recap_prevu", "auto", "Récapitulatif d'avant soirée préparé.", {}, false); await prevoir(p, "recap"); }
   }
-  // la fin d'un relais : deux semaines avant, puis le jour même
-  try { const { data: fins } = await sb.rpc("relais_fins");
-    for (const x of (fins ?? []) as any[]) { const p = (act ?? []).find((y: any) => y.id === x.projet), a = (k: string) => (p?.projet_evenement ?? []).some((y: any) => y.cle === k && Date.parse(y.le) > Date.parse(x.fin) - 20 * 864e5), J = Math.round((Date.parse(x.fin) - Date.parse(auj)) / 864e5); if (!p || a("livraison")) continue;
-      if (J <= 14 && J > 0 && !a("rappel_fin")) await noter(p, "rappel_fin", "auto", `Le relais se termine le ${jourFr(x.fin)}. Prolonger, ou préparer la passation ? Le message est prêt.`);
-      if (J <= 0 && !a("rappel_passation")) await noter(p, "rappel_passation", "auto", "Dernier jour du relais : accès, fichiers sources et calendrier à remettre."); } } catch (e) { console.error("fins de relais", e); }
+  // la fin d'un relais ou d'un abonnement : deux semaines avant, puis le jour même
+  try { const { data: fins } = await sb.rpc("contrats_fins");
+    for (const x of (fins ?? []) as any[]) { const p = (act ?? []).find((y: any) => y.id === x.projet), a = (k: string) => (p?.projet_evenement ?? []).some((y: any) => y.cle === k && Date.parse(y.le) > Date.parse(x.fin) - 20 * 864e5), J = Math.round((Date.parse(x.fin) - Date.parse(auj)) / 864e5); if (!p || x.relais && a("livraison")) continue;
+      if (J <= 14 && J > 0 && !a("rappel_fin")) await noter(p, "rappel_fin", "auto", x.relais ? `Le relais se termine le ${jourFr(x.fin)}. Prolonger, ou préparer la passation ? Le message est prêt.` : `L'abonnement se termine le ${jourFr(x.fin)}. Son dossier de fin est à préparer : colle le lien dans sa fiche, le mail part seul.`);
+      if (J <= 0 && !a("rappel_passation")) await noter(p, "rappel_passation", "auto", x.relais ? "Dernier jour du relais : accès, fichiers sources et calendrier à remettre." : `Dernier jour de l'abonnement.${x.dossier ? " Son dossier lui est envoyé." : " Il manque le lien de son dossier : colle-le dans sa fiche."}`); } } catch (e) { console.error("fins de contrat", e); }
+  // la fin d'un suivi : une semaine avant, puis le jour même
+  const { data: arrets } = await sb.from("projet").select("*, projet_evenement(cle, le)").neq("statut", "perdu").not("suivi->>suivi_fin", "is", null).limit(200);
+  for (const p of (arrets ?? []) as any[]) { const fin = p.suivi.suivi_fin; const J = Math.round((Date.parse(fin) - Date.parse(auj)) / 864e5), a = (k: string) => p.projet_evenement.some((y: any) => y.cle === k && Date.parse(y.le) > Date.parse(fin) - 20 * 864e5);
+    if (J <= 7 && J > 0 && !a("rappel_fin")) await noter(p, "rappel_fin", "auto", `Le suivi se termine le ${jourFr(fin)} : fichiers et nom de domaine à lui remettre.`);
+    if (J <= 0 && !a("rappel_passation")) await noter(p, "rappel_passation", "auto", "Dernier jour du suivi : l'hébergement peut être coupé, une fois le transfert vérifié."); }
   await facturerFill(null).catch((e) => console.error("factures Fill", e));
   // PDF pas encore fabriqués (un avoir demandé dans Hors-champ, une coupure)
   const { data: np } = await sb.from("facture_emise").select("id").is("pdf", null).limit(10); for (const x of np ?? []) await pdfFacture(x.id).catch((e) => console.error("pdf facture", e));
@@ -382,7 +416,7 @@ async function tournee() {
     // sur une commande d'essai, le mail part vers la boîte d'essai sans attendre la validation de son modèle
     if (def.auto && !OK.has(m.cle) && !p.essai) { bilan.attente++; continue; }
     const { data: pris } = await sb.from("projet_mail").update({ statut: "envoi" }).eq("id", m.id).eq("statut", "prevu").select("id").maybeSingle(); if (!pris) continue;
-    if (/relance|rappel|avis|suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
+    /* « ne plus recevoir de message » arrête les relances et les avis, jamais ce qui concerne une commande en cours */ if (/^relance|^avis|^suite/.test(m.cle) && (await sb.from("mail_stop").select("email").eq("email", p.email).maybeSingle()).data) { await sb.from("projet_mail").update({ statut: "annule", erreur: "ne souhaite plus de mails" }).eq("id", m.id); continue; }
     // le travail est allé plus vite que le calendrier : annoncer des dates déjà passées n'aurait pas de sens
     if (m.cle === "calendrier") { const F = await faits(p.id); if (["brochure_ok", "bat", "livraison", ...(p.proc === "saison" ? [] : ["essai", "version"])].some((x) => F.has(x))) { await sb.from("projet_mail").update({ statut: "annule", erreur: "déjà dépassé par l'avancement" }).eq("id", m.id); await suivre(p, { calendrier: p.suivi?.calendrier ?? p.suivi?.calendrier_propose ?? null, calendrier_part: null }); continue; } }
     // le calendrier part seul avec les dates proposées, si Ewen n'y a pas touché
@@ -420,8 +454,9 @@ Deno.serve(async (req) => {
   const u = new URL(req.url); let b: any; try { b = await req.json(); } catch { return json({ erreur: "Requête illisible" }, 400); }
   try {
     if (u.searchParams.has("cal")) return await calcom(b);
-    if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever" || b.action === "facturer_fill") { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (b.action === "tournee" || b.action === "prelevement" || b.action === "relever" || b.action === "facturer_fill" || b.action === "finir_suivi" || b.action === "garder_suivi" && !b.jeton) { const j = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       if (!(j.length >= 32 && (j === CLE || (await sb.rpc("verifier_jeton_pilote", { p: j })).data === true))) return json({ erreur: "Refusé" }, 403);
+      if (/_suivi$/.test(b.action)) { const { data: p } = /^[0-9a-f-]{36}$/.test(String(b.projet ?? "")) ? await sb.from("projet").select("*").eq("id", b.projet).maybeSingle() : { data: null }; if (!p) return json({ erreur: "Fiche introuvable" }, 404); await (b.action === "finir_suivi" ? arreterSuivi(p, "toi", b.fin) : garderSuivi(p, "toi")); return json({ ok: true }); }
       if (b.action === "facturer_fill") return json({ jointes: /^[0-9a-f-]{36}$/.test(String(b.organisation ?? "")) ? await facturerFill(b.organisation, true) : [] });
       return json(b.action === "relever" ? await (await import("./courrier.ts")).relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);

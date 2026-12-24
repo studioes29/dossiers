@@ -130,3 +130,5 @@
 @media (min-width:640px){.pj-mn>footer{padding-inline:36px}}
 @media (prefers-reduced-motion:reduce){.pj-mn>.pj-s:not(.pj-ho){animation:none}.pj-lg{transition:none}}
 @media print{.pj-nv{display:none}.pj .pj-ho{display:block!important}}
+/* arrêter le suivi : replié, la date et les conséquences avant de confirmer */
+.pj-ar summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}.pj-ar summary::-webkit-details-marker{display:none}.pj-ar[open] summary{text-decoration:none}.pj-ar p{margin-top:2px}
