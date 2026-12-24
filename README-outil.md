@@ -6,7 +6,7 @@ Référence du niveau attendu : le dossier de la carte « 2026-12-24-o1 » (son 
 ## Les fichiers
 - `_modele-outil/index.html` : la page commune à tous les métiers. La copier dans le dossier et y remplacer `outil-reception` par `outil-<métier>` (une feuille de style, un script). Le reste ne change jamais.
 - `assets/outil-socle.js` et `.css` : LE SOCLE, commun. Ouverture du dossier chiffré, textes, charte, encoches, barre des étapes, table des documents et grand format, équipe (cadre), prix de studioes.fr, questions, contact. Il ne sait rien du métier. Une correction ici profite à tous.
-- `assets/outil-<métier>.js` et `.css` : LE MOTEUR, propre au métier : l'idée, les étapes, les documents, les écrans de l'équipe. Existant : `outil-reception` (traiteurs, salles, domaines).
+- `assets/outil-<métier>.js` et `.css` : LE MOTEUR, propre au métier : l'idée, les étapes, les documents, les écrans de l'équipe. Existants : `outil-reception` (traiteurs, salles, domaines) et `outil-cuve` (brasseurs, location de tireuses et de fûts : l'écran est une cuve, la surface de la bière porte chaque réglage).
 - `<dossier>/data.json` : le contenu du prospect, chiffré par `outils/dossier.py`.
 - Aucun nom de prospect dans un fichier de `assets/` ni dans un message de commit : le dépôt est public.
 
@@ -54,6 +54,7 @@ Dans `outil-<métier>.css` : la mise en scène de `#o4`, la place de chaque docu
 ## Ce que contient `data.json`
 `expire`, `titre`, `nom`, `mail`, `h1`, `h1b`, `bref`, `dl` (quatre lignes : où, pour qui, ce qu'ils reçoivent, leur équipe), `essai`, `docs`, `equipe`, `prix`, `qu` (quatre questions), `mention`, `theme.v` (`ca` accent, `cb` boutons, `cn` encre, lus sur leur site), `polices` (`PH` titres, `PT` texte, incorporées), `images.logo` (détouré), `depart`, `exemples` (annoncés comme des exemples), puis ce que demande le moteur.
 Moteur « réception » : `images` `a_*` (assiettes vues de dessus, 900 px, blanc neutre), `a_vide`, `p_*` (pièces détourées, 230 px), `pieces`, `plats`, `allergenes`, `vege`, `regimes`, `moments`, `receptions`, `equipes`, `stock`, `ouverture`. Ce moteur-là demande cinq vraies assiettes au moins.
+Moteur « cuve » : `fut` (litres), `tireuses`, `stock`, `regle` (verres de 25 cl par heure, part de bière, seuil de la deuxième tireuse), `types`, `parts`, `bieres` (trois : nom, goût, couleur), `depart`, `exemples`, `samedi`, `semaine`. Aucune photo : seulement leur logo détouré et leurs couleurs.
 
 ## Règles
 - Prix : ceux de studioes.fr, écrits dans le socle (outil dès 490 €, sur mesure sur devis, suivi 9, 19 ou 39 €). Le moteur ne choisit que le suivi : 9 € sans compte ni base, 19 € quand les demandes sont enregistrées, 39 € avec plusieurs profils ou des envois automatiques.
