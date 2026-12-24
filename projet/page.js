@@ -16,7 +16,7 @@
       if(sui && d.suivi.mensuel && !d.suivi.mensuel.actif && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(ses || sui) history.replaceState(null, "", location.pathname + location.hash);
       d.jeton = jeton; if(ses && d.suivi.paye) d.signe = 1; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.querySelector("meta[name=theme-color]").content = d.marque === "fill" ? "#EDE8DF" : "#141414"; try{ localStorage.setItem("pj-b-" + jeton, d.marque); }catch(e){} document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
-      PageProjet.rendre(app, d, api); entrer(); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
+      PageProjet.rendre(app, d, api); entrer(); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z && app._aller && q.has("m")) app._aller("message"); else if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
     }, function(){ mot("Un instant", "La page ne répond pas. Rechargez-la, ou écrivez à contact@studioes.fr."); });
   }
   /* le navigateur garde parfois une ancienne page une dizaine de minutes : si une plus récente existe, elle s'ouvre toute seule, une fois */

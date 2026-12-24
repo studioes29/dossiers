@@ -100,3 +100,12 @@
 .pj-pl b{display:block;font:650 16px/1.3 var(--t);letter-spacing:-.01em}.pj-pl small{display:block;margin-top:1px;font-size:14.5px;line-height:1.35;color:var(--mu)}.pj-pl em{padding:5px 10px;border-radius:8px;background:var(--nr);color:var(--cl);font:600 13px/1.2 var(--t)}
 .pj-pl p{padding:0 0 16px 42px!important;font-size:15.5px;line-height:1.48;text-wrap:pretty}.pj-pl .f b{font-weight:500}
 @media print{.pj-pl details:not([open])>p{display:block}}
+
+/* le menu et le tableau de bord */
+.pj .pj-ho{display:none!important}.pj-nv{position:sticky;top:0;z-index:4;display:flex;gap:4px;margin:-8px -8px 0;padding:8px;background:var(--nr);overflow-x:auto;scrollbar-width:none}.pj-nv::-webkit-scrollbar{display:none}.pj-f .pj-nv{background:#EDE8DF}
+.pj .pj-nv button{position:relative;flex:1 0 auto;min-height:46px;padding:0 13px;border-radius:14px;color:#F6F1E7;font:650 15.5px/1 var(--t);letter-spacing:-.015em;transition:background .2s,color .2s}.pj-f .pj-nv button{color:#1A1A1A}
+.pj .pj-nv button[aria-current=page]{background:#F3EDE0;color:#141414}.pj-f .pj-nv button[aria-current=page]{background:#1A1A1A;color:#F8F5F2}.pj-nv i{position:absolute;top:9px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--co)}
+.pj .pj-bf{margin-top:18px;border-top:1px solid var(--ln)}.pj-bf li{border-bottom:1px solid var(--ln)}.pj .pj-bf button{display:grid;grid-template-columns:minmax(0,1fr) 18px;gap:14px;align-items:center;width:100%;padding:14px 0;text-align:left}
+.pj-bf small{display:block;font-size:14px;line-height:1.3;color:var(--mu)}.pj-bf b{display:block;margin-top:2px;font:700 18px/1.25 var(--b);letter-spacing:-.03em}.pj-bf em{display:block;margin-top:2px;font-style:normal;font-size:15px;line-height:1.35;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj-mn .pj-s:not(.pj-ho){animation:pj-en .28s cubic-bezier(.2,.8,.2,1)}@keyframes pj-en{from{opacity:0;transform:translateY(10px)}}@media (prefers-reduced-motion:reduce){.pj-mn .pj-s:not(.pj-ho){animation:none}}
+@media print{.pj-nv{display:none}.pj .pj-ho{display:block!important}}

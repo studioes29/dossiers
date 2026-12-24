@@ -64,7 +64,7 @@
     function choix(nom, L, on, change){ var g = h("div", {c:"pj-o", role:"radiogroup"}); L.forEach(function(x, n){ var i = h("input", {type:"radio", name:nom, value:x[0], checked:x[0] === on || null}); i.checked = x[0] === on; i.addEventListener("change", function(){ if(change) change(x[0]); }); g.appendChild(h("label", null, i, h("span", null, h("b", null, x[1]), x[2] ? h("small", null, x[2]) : null))); }); return g; }
 
     if(E.inscription) vueAbonne(); else if(!ferme) vueDevis(); else if(D.signe) vueSigne(); else vueProjet();
-    if(!(ferme && D.signe)) question(); pied();
+    if(!(ferme && D.signe)) question(); pied(); if(api && D.menu && ferme && !D.signe && !E.inscription) menu();
 
     /* le détail d'une ligne : des intitulés suivis de lignes « • », ou une phrase */
     function detail(d){ if(d.indexOf("\n• ") < 0) return h("small", {c:"pj-de"}, d.replace(/^• /, "")); var z = h("small", {c:"pj-de pj-dg"}), g = null; d.split("\n").forEach(function(l){ if(!l) return; if(l.indexOf("• ") === 0 && g) g.appendChild(h("span", null, l.slice(2))); else { g = h("span", {c:"g"}, h("b", null, l)); z.appendChild(g); } }); return z; }
@@ -154,6 +154,27 @@
       api(demande).then(function(r){ if(!r.contenu) return fin("Le PDF n'est pas passé. Réessayer"); var c = atob(r.contenu), o = new Uint8Array(c.length), n = 0; for(; n < c.length; n++) o[n] = c.charCodeAt(n);
         var u = URL.createObjectURL(new Blob([o], {type:"application/pdf"})), l = h("a", {href:u, download:r.nom}); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); fin(); }, function(){ fin("Le PDF n'est pas passé. Réessayer"); }); }
 
+    /* le menu : la page s'ouvre sur un tableau de bord, chaque rubrique a sa vue. Le bouton retour du téléphone revient à l'accueil. */
+    function menu(){
+      var V = [["accueil", "Accueil"], ["deroule", "Déroulé"], ["message", "Messages"], ["pieces", "Pièces"]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); }), dn = (D.fil || []).slice(-1)[0], neuf = !!(dn && dn.qui === "toi" && dn.le > (s.fil_vu || "")), nav = h("nav", {c:"pj-nv", "aria-label":"Votre projet"}), B = {};
+      [].forEach.call(racine.children, function(x){ if(x.tagName !== "FOOTER") x.setAttribute("data-v", x.id === "deroule" || x.id === "message" || x.id === "pieces" ? x.id : "accueil"); });
+      /* en bref : ce qui vient, le dernier message, les pièces */
+      var P = (D.plan || []), av = -1; P.forEach(function(q, n){ if(E[q.k] || q.k === "corrections" && E.version_ok) av = n; }); var pr = P[av + 1], nbf = FAC().length, bref = h("section", {c:"pj-s pj-2e", "data-v":"accueil"}), ul = h("ul", {c:"pj-bf"});
+      function FAC(){ return D.factures || []; }
+      function rang(v, t, d, m){ return h("li", null, h("button", {type:"button", onclick:function(){ aller(v); }}, h("span", null, h("small", null, t), h("b", null, d), m ? h("em", null, m) : null), fl())); }
+      if(pr && B2("deroule")) ul.appendChild(rang("deroule", pr.q ? "À vous" : "Prochaine étape", pr.t, pr.d ? maj((pr.q ? "avant le " : "") + jourL(pr.d).replace(/ \d{4}$/, "")) : maj(pr.w || "")));
+      ul.appendChild(rang("message", neuf ? "Nouveau message" : "Messages", dn ? (dn.qui === "client" ? "Vous" : F ? "Fill" : "Ewen") : "Une question ?", dn ? String(dn.texte).replace(/\s+/g, " ").slice(0, 90) : "Réponse sous 48 heures"));
+      ul.appendChild(rang("pieces", "Vos pièces", "Devis" + (nbf ? " et facture" + (nbf > 1 ? "s" : "") : ""), "Toujours là, à télécharger"));
+      function B2(v){ return V.some(function(q){ return q[0] === v; }); }
+      titre(bref, "En bref", "où en est votre projet"); bref.appendChild(ul); var ac = [].filter.call(racine.children, function(x){ return x.getAttribute("data-v") === "accueil" && x.classList.contains("pj-s"); }), dern = ac[ac.length - 1]; racine.insertBefore(bref, dern.nextSibling);
+      V.forEach(function(q){ B[q[0]] = h("button", {type:"button", onclick:function(){ aller(q[0]); }}, q[1]); if(q[0] === "message" && neuf) B[q[0]].appendChild(h("i", {"aria-label":"nouveau"})); nav.appendChild(B[q[0]]); }); racine.insertBefore(nav, racine.firstChild); racine.classList.add("pj-mn");
+      function voir(v, bouge){ racine.setAttribute("data-vue", v); V.forEach(function(q){ B[q[0]].setAttribute("aria-current", q[0] === v ? "page" : "false"); }); [].forEach.call(racine.children, function(x){ var w = x.getAttribute("data-v"); if(w) x.classList.toggle("pj-ho", w !== v); }); if(v === "message"){ var i = B.message.querySelector("i"); if(i) i.remove(); } if(bouge) scrollTo(0, 0); }
+      function aller(v){ if(v === racine.getAttribute("data-vue")) return scrollTo({top:0, behavior:"smooth"}); try{ history[racine.getAttribute("data-vue") === "accueil" ? "pushState" : "replaceState"]({v:v}, "", location.href); }catch(e){} voir(v, 1); }
+      var mr = racine.querySelector(".pj-mr"); if(mr) mr.remove(); racine._aller = aller;
+      onpopstate = function(e){ voir(e.state && e.state.v || "accueil", 1); };
+      voir("accueil");
+    }
+
     function vueProjet(){
       var FA = D.factures || [], due = FA.filter(function(q){ return !q.payee_le && !pub; })[0], vir0 = s.accord && s.accord.mode === "virement";
       var facVir = E.facture_a ? "La facture de " + eur(D.acompte) + " est partie par mail, avec le RIB." : "La facture de " + eur(D.acompte) + " arrive par mail, avec le RIB.", duVir = !pub && s.accord && s.accord.mode === "virement" && !s.paye && !E.acompte;
@@ -178,7 +199,7 @@
       else if((s.calendrier || []).length){ var c = feuille("pj-2e"); titre(c, "Le calendrier", "les dates à retenir"); c.appendChild(h("ul", {c:"pj-l"}, s.calendrier.map(function(q){ return h("li", null, h("span", null, q.t), h("b", null, q.d ? jour(q.d) : q.q || "")); }))); }
       (D.liees || []).forEach(function(q){ var c2 = feuille("pj-2e"), so = q.proc === "photo"; titre(c2, so ? maj(String(q.objet || "votre soirée photo").replace(/^votre /, "")) : "Votre saison", so ? q.date ? jourL(q.date) : "la date reste à fixer" : "sa page, ses fichiers"); if(so) c2.appendChild(h("p", null, "Les détails pratiques se règlent un mois avant. Elle se facture après la prise de vue.")); c2.appendChild(h("a", {c:"pj-b", href:location.pathname + "#" + q.jeton, onclick:function(){ setTimeout(function(){ location.reload(); }, 0); }}, h("span", null, so ? "Préparer la soirée" : "Revenir à la saison"), fl())); });
       var docs = (s.documents || []).slice(), vs = (s.versions || []).filter(function(v){ return v !== der || !relire; });
-      { var g = feuille(); titre(g, "Vos pièces", "gardées au même endroit"); var ul = h("ul", {c:"pj-l"});
+      { var g = feuille(); g.id = "pieces"; titre(g, "Vos pièces", "gardées au même endroit"); var ul = h("ul", {c:"pj-l"});
         if(s.parent) ul.appendChild(h("li", null, h("span", null, "Commandée avec votre saison, devis n° " + (dv.num || "")), h("b", null, eur(dv.total)))); else ul.appendChild(h("li", null, api ? h("button", {c:"pj-ln", type:"button", onclick:telecharger}, (s.accord && s.accord.mode === "bon" ? "Devis n° " : "Devis signé, n° ") + (dv.num || "")) : h("span", null, "Devis n° " + (dv.num || "")), h("b", null, eur(dv.total || dv.mensuel))));
         FA.forEach(function(q){ ul.appendChild(h("li", null, h("button", {c:"pj-ln", type:"button", onclick:function(ev){ donner(ev, {action:"facture", id:q.id}); }}, (q.quoi === "avoir" ? "Avoir " : "Facture ") + q.num), h("b", null, eur(q.montant), h("small", null, q.quoi === "avoir" ? "" : q.payee_le ? " réglée" : q.echeance ? " avant le " + jour(q.echeance) : " à régler")))); });
         vs.forEach(function(v){ ul.appendChild(h("li", null, v.lien ? h("a", {href:v.lien, target:"_blank", rel:"noopener"}, v.t) : h("span", null, v.t), h("b", null, v.reponse === "ok" ? "D'accord" : v.reponse ? "Corrigée" : ""))); });
@@ -294,7 +315,7 @@
         function rate(m){ L.splice(L.indexOf(prov), 1); ta.value = t; J = P; joints(); peindre(); dire(m || "Le message n'est pas parti. Réessayez."); }
         api({action:"question", texte:t, pieces:P.map(function(q){ return q.id; })}).then(function(r){ if(r.erreur) return rate(r.erreur); try{ localStorage.removeItem(cle); }catch(e){} L = D.fil = r.fil || L; prov.att = 0; peindre(); vivre(); }, function(){ rate(); }); });
       /* page ouverte : la réponse se pose toute seule dans le fil */
-      function vivre(){ clearInterval(question.t); if(!api) return; var n = 0; question.t = setInterval(function(){ if(!x.isConnected || ++n > 160) return clearInterval(question.t); if(document.hidden || bt.disabled && ta.value.trim().length > 1) return; api({action:"fil"}).then(function(r){ var N = r.fil || []; if(!N.length || N.length <= L.length || !x.isConnected) return; var vus = L.map(function(e){ return e.id; }); L = D.fil = N; peindre(N.filter(function(e){ return vus.indexOf(e.id) < 0; }).map(function(e){ return e.id; })); }, function(){}); }, 15000); }
+      function vivre(){ clearInterval(question.t); if(!api) return; var n = 0; question.t = setInterval(function(){ if(!x.isConnected || ++n > 160) return clearInterval(question.t); if(document.hidden || bt.disabled && ta.value.trim().length > 1) return; api({action:"fil"}).then(function(r){ var N = r.fil || []; if(!N.length || N.length <= L.length || !x.isConnected) return; var vus = L.map(function(e){ return e.id; }); L = D.fil = N; peindre(N.filter(function(e){ return vus.indexOf(e.id) < 0; }).map(function(e){ return e.id; })); var bm = racine.querySelector(".pj-nv button:nth-last-child(2)"); if(bm && racine.getAttribute("data-vue") !== "message" && !bm.querySelector("i")) bm.appendChild(h("i", {"aria-label":"nouveau"})); }, function(){}); }, 15000); }
       if(L.length) vivre();
       /* une réponse l'attend : un raccourci en haut de page */
       if(der && der.qui === "toi" && der.le > (s.fil_vu || "")){ var pr = racine.querySelector(".pj-1"); if(pr) pr.appendChild(h("button", {c:"pj-mr", type:"button", onclick:function(){ x.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }}, h("span", null, h("b", null, moiE === "Fill" ? "Fill vous a écrit" : "Ewen vous a écrit"), h("small", null, String(der.texte).slice(0, 120))), fl())); }
