@@ -1,11 +1,18 @@
 /* Parcours du lecteur d'un dossier (21 décembre 2026). Sans cookie, sans identifiant, sans rien enregistrer sur
    l'appareil du lecteur : GoatCounter reçoit seulement un nom d'étape et l'adresse de la page, une fois par visite.
    Étapes : lu-30s, lu-moitie, lu-fin, clic-rdv, clic-mail, clic-tel, clic-site, lien-casse.
-   Ewen : ouvrir une fois n'importe quel dossier avec « ?moi » (avant le #) exclut cet appareil des statistiques. */
+   Ewen : « ?moi » (avant le #) ouvre un dossier sans compter la visite, et exclut ensuite cet appareil des statistiques.
+   Les liens de Hors-champ le portent toujours ; le lien envoyé au prospect, jamais. */
 (function(){
   if(location.hostname !== "dossiers.studioes.fr" || window.__mesure) return; window.__mesure = 1;
-  if(/[?&]moi(&|$)/.test(location.search)){ try { localStorage.setItem("skipgc", "t"); } catch(e){} }
+  if(/[?&]moi(&|$)/.test(location.search)){ try { localStorage.setItem("skipgc", "t"); } catch(e){} relecture(); return; }
   if(!window.__gc){ window.__gc = 1; var g = document.createElement("script"); g.async = true; g.src = "https://gc.zgo.at/count.js"; g.dataset.goatcounter = "https://studioes.goatcounter.com/count"; document.head.appendChild(g); }
+  /* relecture depuis Hors-champ : rien n'est compté, un mot le confirme trois secondes puis disparaît */
+  function relecture(){
+    var m = document.createElement("div"); m.textContent = "Relecture, visite non comptée"; m.setAttribute("role", "status");
+    m.style.cssText = "position:fixed;z-index:2147483000;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:#141414;color:#F7F4EC;font:600 14px/1.2 system-ui,sans-serif;white-space:nowrap;pointer-events:none;transition:opacity .5s";
+    (document.body || document.documentElement).appendChild(m); setTimeout(function(){ m.style.opacity = "0"; }, 3000); setTimeout(function(){ m.remove(); }, 3600);
+  }
   var vu = {}, page = location.pathname.replace(/index\.html$/, "");
   function etape(nom, essais){
     if(vu[nom] === 2) return; vu[nom] = 1;

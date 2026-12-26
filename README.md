@@ -32,7 +32,7 @@ Quand le message annonce un plan de prise de vue, le dossier porte `plan` : {`so
 
 ## Mesure du parcours (`assets/mesure.js`, 21 décembre 2026)
 
-Chargé par les quatre trames (dossier, dossier Fill, saison, audit). Sans cookie ni identifiant, il compte par dossier : page ouverte, 30 secondes lues, moitié, fin, clic rendez-vous, e-mail, téléphone, site, lien cassé. La base les relève chaque nuit (table `mesure_visite`). Pour exclure un appareil d'Ewen, y ouvrir une fois un dossier avec `?moi` avant le `#`.
+Chargé par les quatre trames (dossier, dossier Fill, saison, audit). Sans cookie ni identifiant, il compte par dossier : page ouverte, 30 secondes lues, moitié, fin, clic rendez-vous, e-mail, téléphone, site, lien cassé. La base les relève chaque nuit (table `mesure_visite`). Avec `?moi` avant le `#`, la visite n'est pas comptée (aucun compteur n'est chargé) et l'appareil est exclu ensuite : les liens de Hors-champ le portent toujours, le lien envoyé au prospect jamais.
 
 ## Outil `outils/dossier.py`
 

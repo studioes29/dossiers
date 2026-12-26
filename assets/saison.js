@@ -1,7 +1,7 @@
 /* Dossier de saison Studio ES : la page commune est dans _modele-saison/index.html ;
    ce qui est propre au lieu (fil, exemple, objet du mail, mention) est dans data.json, chiffré (clé après #k= dans le lien). */
-(function(){ var ici = document.currentScript && document.currentScript.src; if(!ici) return; var m = document.createElement("script"); m.src = new URL("mesure.js?v=1", ici).href; document.head.appendChild(m); })(); /* parcours du lecteur : voir mesure.js */
-(function(){ if(location.hostname !== "dossiers.studioes.fr" || window.__gc) return; window.__gc = 1; var g = document.createElement("script"); g.async = true; g.src = "https://gc.zgo.at/count.js"; g.dataset.goatcounter = "https://studioes.goatcounter.com/count"; document.head.appendChild(g); })();
+(function(){ var ici = document.currentScript && document.currentScript.src; if(!ici) return; var m = document.createElement("script"); m.src = new URL("mesure.js?v=2", ici).href; document.head.appendChild(m); })(); /* parcours du lecteur : voir mesure.js */
+(function(){ if(location.hostname !== "dossiers.studioes.fr" || window.__gc || /[?&]moi(&|$)/.test(location.search)) return; window.__gc = 1; var g = document.createElement("script"); g.async = true; g.src = "https://gc.zgo.at/count.js"; g.dataset.goatcounter = "https://studioes.goatcounter.com/count"; document.head.appendChild(g); })();
 (function(){
   var CLE = (/[#&]k=([A-Za-z0-9_-]{16,})/.exec(location.hash) || [])[1] || "";
   function b64(s){ s = s.replace(/-/g, "+").replace(/_/g, "/"); while(s.length % 4) s += "="; var t = atob(s), a = new Uint8Array(t.length); for(var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }

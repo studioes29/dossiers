@@ -1,6 +1,6 @@
 /* Fiche avant audit : data.json chiffré (AES-GCM), clé après #k= du lien envoyé.
    data : nom, site, date, expire, theme {noir, accent, accent2, gris, police, poids, chiffre, surAccent}, titre, lead, taches [{service, titre, temps, unite, vu, outil}], audit {titre, texte, lignes [[libellé, prix]], bouton, lien}, pied */
-(function(){ var ici = document.currentScript && document.currentScript.src; if(!ici) return; var m = document.createElement("script"); m.src = new URL("mesure.js?v=1", ici).href; document.head.appendChild(m); })(); /* parcours du lecteur : voir mesure.js */
+(function(){ var ici = document.currentScript && document.currentScript.src; if(!ici) return; var m = document.createElement("script"); m.src = new URL("mesure.js?v=2", ici).href; document.head.appendChild(m); })(); /* parcours du lecteur : voir mesure.js */
 (function () {
   var CLE = (/[#&]k=([A-Za-z0-9_-]{16,})/.exec(location.hash) || [])[1] || ''
   function b64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var t = atob(s), a = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a }

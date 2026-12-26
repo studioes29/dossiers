@@ -2,8 +2,8 @@
    Lit ./data.json (chiffré : la clé suit le #k= du lien) ; prix lus dans l'offre publique (window.FILL). */
 (function(){"use strict";
 var SC=document.currentScript,BA=new URL("fill3/",SC.src).href;
-(function(){var m=document.createElement("script");m.src=new URL("mesure.js?v=1",SC.src).href;document.head.appendChild(m);
-if(location.hostname==="dossiers.studioes.fr"&&!window.__gc){window.__gc=1;var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://studioes.goatcounter.com/count";document.head.appendChild(g)}})();
+(function(){var m=document.createElement("script");m.src=new URL("mesure.js?v=2",SC.src).href;document.head.appendChild(m);
+if(location.hostname==="dossiers.studioes.fr"&&!window.__gc&&!/[?&]moi(&|$)/.test(location.search)){window.__gc=1;var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://studioes.goatcounter.com/count";document.head.appendChild(g)}})();
 var CLE=(/[#&]k=([A-Za-z0-9_-]{16,})/.exec(location.hash)||[])[1]||"",b64=function(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})};
 fetch("data.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw Error("absent");return r.json()}).then(function(j){if(!j.enc)return j;if(!CLE||!(window.crypto&&crypto.subtle))throw Error("cle");
 return crypto.subtle.importKey("raw",b64(CLE),"AES-GCM",false,["decrypt"]).then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:b64(j.iv)},k,b64(j.ct))}).then(function(p){return JSON.parse(new TextDecoder().decode(p))},function(){throw Error("cle")})}).then(rendre).catch(function(e){if(window.console)console.error(e);var c=e.message==="cle";document.getElementById("app").innerHTML='<div class="erreur"><h2>'+(c?"Lien incomplet":"Dossier retiré")+"</h2><p>"+(c?"Ouvrez le lien complet reçu par mail.":'Écrivez à <a href="mailto:contact@studioes.fr"><b>contact@studioes.fr</b></a> pour le recevoir à nouveau.')+"</p></div>"});

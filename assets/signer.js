@@ -3,8 +3,8 @@
    du texte affiché ; le client garde son exemplaire. Rien n'est enregistré ailleurs que dans l'envoi du formulaire. */
 (function(){"use strict";
 var SC=document.currentScript,app=document.getElementById("app"),NB="\u00a0",calme=matchMedia("(prefers-reduced-motion: reduce)").matches;
-(function(){var m=document.createElement("script");m.src=new URL("mesure.js?v=1",SC.src).href;document.head.appendChild(m);
-if(location.hostname==="dossiers.studioes.fr"&&!window.__gc){window.__gc=1;var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://studioes.goatcounter.com/count";document.head.appendChild(g)}})();
+(function(){var m=document.createElement("script");m.src=new URL("mesure.js?v=2",SC.src).href;document.head.appendChild(m);
+if(location.hostname==="dossiers.studioes.fr"&&!window.__gc&&!/[?&]moi(&|$)/.test(location.search)){window.__gc=1;var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://studioes.goatcounter.com/count";document.head.appendChild(g)}})();
 function evenement(n){try{if(window.goatcounter&&goatcounter.count)goatcounter.count({path:n+location.pathname,title:n,event:true})}catch(e){}}
 var CLE=(/[#&]k=([A-Za-z0-9_-]{16,})/.exec(location.hash)||[])[1]||"",b64=function(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})};
 /* page commune /signer/?d=<dossier>&f=<formule>[&s=<semaines>|&m=<mois>]#k=<clé> : la commande se compose depuis le dossier */
