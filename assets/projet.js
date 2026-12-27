@@ -83,11 +83,11 @@
       if(api && !F) gestes(x1);
 
       if(DT){ var zf = feuille("pj-2e"); titre(zf, "Le calendrier", D.depart ? "si vous signez avant le " + jour(D.depart) : null); frise(zf); }
-      var y = feuille("pj-n"); y.id = "pj-accord"; titre(y, "Votre accord", DT ? null : pub ? "en ligne ou sur papier" : "en ligne ou sur papier");
+      var y = feuille("pj-n"); y.id = "pj-accord"; titre(y, "Votre accord", DT ? null : F && !pub ? "en ligne, en deux minutes" : "en ligne ou sur papier");
       var plein = DT && D.contact && (!pub || String(D.siret || "").replace(/\D/g, "").length === 14) && (pub || D.adresse), co = null;
       var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div"), papier = false;
-      if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en trois étapes, vos coordonnées y sont déjà. Vous réglez ensuite le premier mois, par carte ou par virement, et vos unités arrivent.")); y.appendChild(h("p", {c:"pj-m"}, "Le premier mois est sans engagement. Si vous continuez, six mois au total, puis un mois de préavis.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
-      else {
+      if(F && !pub && D.proc === "fill") y.appendChild(h("p", null, "Le premier mois est sans engagement. Si vous continuez, six mois au total, puis un mois de préavis."));
+      {
         if(pub) f.appendChild(choix("mode", [["signature","Signer en ligne","Votre nom vaut signature"],["bon","Déposer un document","Devis signé ou bon de commande"]], mode, function(v){ mode = v; dessiner(); }));
         else if(!F && !part) f.appendChild(choix("sig", [["ligne","Signer en ligne","Votre nom vaut signature"],["papier","Déposer le devis signé","PDF ou photo"]], "ligne", function(v){ papier = v === "papier"; dessiner(); }));
         f.appendChild(champ("nom", "Votre nom", "Prénom et nom", D.contact !== D.structure ? D.contact : "", {auto:"name"}));
@@ -131,7 +131,7 @@
       }
       if(DT) return; if((D.plan || []).length) return plan(D.plan, 1);
       var z = feuille("pj-2e"); titre(z, "Ensuite", "ce qui se passe après votre accord");
-      z.appendChild(h("ol", {c:"pj-j"}, J.slice(1).map(function(j, n){ return h("li", null, h("b", null, String(n + 1)), h("span", null, j.t)); })));
+      z.appendChild(h("ol", {c:"pj-j"}, (F ? ["Votre espace s'ouvre, par un lien et sans mot de passe", "Votre brief : cinq questions, cinq minutes", D.proc === "relais" ? "Le relais commence, au jour choisi" : pub ? "Vos unités arrivent, une fois votre accord vérifié" : "Vos unités arrivent, une fois le premier mois réglé", "Votre première demande est lancée"] : J.slice(1).map(function(j){ return j.t; })).map(function(t, n){ return h("li", null, h("b", null, String(n + 1)), h("span", null, t)); })));
     }
 
     /* abonné : le travail se passe dans son espace, cette page y mène et garde ses pièces */
