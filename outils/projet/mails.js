@@ -50,9 +50,10 @@ export const plusOuvres = (de, n) => { const d = new Date(String(de).slice(0, 10
 export const plusJours = (de, n) => new Date(Date.parse(String(de).slice(0, 10) + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const lignesTxt = (P) => (P.devis?.lignes ?? []).map((x) => x.l).join("\n");
 /* une saison commandée sans brochure : l'offre « dix dates », avec son propre parcours */
-// le dernier jour des fichiers sur sa page : douze mois après la livraison, dix-huit pour une saison (projet_echeance en base)
-export const fermeDe = (P) => { const x = P.suivi ?? {}, le = x.livraison?.le; if (P.marque === "fill" || !le || !(x.livraison.fichiers ?? []).length || Number(P.devis?.mensuel) > 0 && !x.suivi_fin) return null;
-  const [a, m, d] = [le, x.date, x.suivi_fin, ...(Array.isArray(x.dates) ? x.dates : []).map((q) => q?.d)].filter((q) => /^\d{4}-\d{2}-\d{2}/.test(String(q ?? ""))).map((q) => String(q).slice(0, 10)).sort().at(-1).split("-").map(Number), n = P.proc === "saison" ? 18 : 12;
+// le dernier jour où sa page est ouverte : douze mois après la livraison ou le dernier message, dix-huit pour une saison.
+// Rien ne s'efface : la page se ferme, ses fichiers restent dans Hors-champ.
+export const fermeDe = (P, dep) => { const x = P.suivi ?? {}, le = x.livraison?.le ?? dep; if (P.marque === "fill" || !le || Number(P.devis?.mensuel) > 0 && !x.suivi_fin) return null;
+  const [a, m, d] = [le, dep, x.date, x.suivi_fin, ...(Array.isArray(x.dates) ? x.dates : []).map((q) => q?.d)].filter((q) => /^\d{4}-\d{2}-\d{2}/.test(String(q ?? ""))).map((q) => String(q).slice(0, 10)).sort().at(-1).split("-").map(Number), n = P.proc === "saison" ? 18 : 12;
   return new Date(Date.UTC(a, m - 1 + n, Math.min(d, new Date(Date.UTC(a, m + n, 0)).getUTCDate()) - 1)).toISOString().slice(0, 10); };
 const jusquAu = (P) => { const f = fermeDe(P); return f ? " jusqu’au " + new Date(f + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ") : ""; };
 export const enDates = (P) => { const t = lignesTxt(P); return P.proc === "saison" && /d[ée]clinaison|[ée]v[ée]nement/i.test(t) && !/brochure|cahier/i.test(t); };

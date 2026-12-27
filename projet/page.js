@@ -11,7 +11,7 @@
   function ouvrir(n){
     var ses = q.get("paye") || "", sui = q.get("suivi") || "";
     appel({action:"lire", session:ses || undefined, suivi:sui || undefined}).then(function(d){
-      if(d.erreur) return mot("Lien à vérifier", d.erreur);
+      if(d.erreur) return mot(d.fermee ? "Projet terminé" : "Lien à vérifier", d.erreur);
       if(ses && !d.suivi.paye && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(sui && d.suivi.mensuel && !d.suivi.mensuel.actif && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(ses || sui) history.replaceState(null, "", location.pathname + location.hash);
