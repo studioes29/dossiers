@@ -8,7 +8,7 @@ Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exempl
 
 ## Règles
 - Chaque lieu garde son identité : ses couleurs, ses caractères, sa façon d'écrire une date. Une idée graphique tirée de son site ou de sa brochure, jamais un gabarit commun recoloré.
-- Dates, horaires et titres relevés sur le site ou la billetterie du lieu. Six dates au moins, dix de préférence. L'outil refuse un jour de semaine faux.
+- Dates, horaires et titres relevés sur le site ou la billetterie du lieu. Six dates au moins, dix de préférence. La première date tombe au moins trois semaines après l'envoi prévu du mail : le déroulé annonce trois semaines. L'outil refuse un jour de semaine faux.
 - Cinq pièces par date : affiche A3, publication 4:5, story 9:16, bannière 3:1, visuel d'écran 16:9. Plus le gabarit vide, l'affiche avec une erreur à corriger et la couverture de la saison suivante.
 - Aucun texte ni tampon sur un visage. Photos : droits réservés, préparées pour le dossier et non diffusées.
 - Les introductions se lisent sous leur titre.
