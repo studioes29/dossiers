@@ -62,10 +62,10 @@ Ce qui reste à fixer avec eux s'écrit entre crochets dans n'importe quel texte
 
 ## Charte du prospect (9 décembre 2026)
 
-**Règle du 27 décembre 2026, avant tout dessin.** Ewen a refusé des pièces dans un style inventé, sans le logo du prospect, et des dossiers qui se ressemblaient.
+**Règle du 27 décembre 2026, avant tout dessin.** Validée par Ewen sur les huit dossiers repris ce jour-là (« ils vont se reconnaître directement »), à garder pour tout ce qui se construit dans le même genre : dossiers Fill, saisons, outils, sites d'essai, candidatures. Il avait refusé des pièces dans un style inventé, sans le logo du prospect, et des dossiers qui se ressemblaient.
 
 1. **Regarder d'abord ce qu'ils publient** : leur page d'accueil, leur page Facebook ou Instagram, leur magazine. Noter le logo, les couleurs vraiment utilisées, la police des titres (prendre la plus proche en `@fontsource`), la façon de poser la photo, les signes qui reviennent (macaron, surlignage, bandeau). Les couleurs relevées par `charte_lire` ne suffisent pas : Bénesse-Maremne sortait violet, sa vraie couleur est le vert.
-2. **Le vrai logo sur chaque pièce**, pas seulement sur l'affiche, lisible, dans une version prévue pour le fond (couleur, ou blanc uni). Jamais le nom recomposé en texte. Le site bloque depuis le shell : ouvrir l'adresse directe du logo dans le navigateur et le capturer en grand. Logo introuvable : le dire à Ewen, ne pas en inventer un.
+2. **Le vrai logo sur chaque pièce**, pas seulement sur l'affiche, lisible, dans une version prévue pour le fond (couleur, ou blanc uni). Jamais le nom recomposé en texte. Le site bloque depuis le shell : ouvrir l'adresse directe du logo dans le navigateur et le capturer en grand. Logo introuvable : le dire à Ewen, ne pas en inventer un. Le site ne suffit pas toujours : Languidic y sort bleu marine et orange, alors que ses affiches sont vert menthe avec des étiquettes noires penchées. Chercher une affiche ou un post récent.
 3. **Un système tiré de leur identité, propre au dossier.** Exemples : le « z » de Muzillac qui devient chemin, queue ou N de Noé ; les formes découpées du logo d'Ardentes ; le grand carré et le petit carré orange de Bénesse ; le macaron de promo du Leclerc qui affiche des kilomètres.
 4. **Comparer avant de publier** : poser la planche à côté de celles des dossiers récents. Même recette (aplat, gros titre en haut, objet détouré au milieu, bandeau en bas), même police de titre ou même photo : on recommence.
 
