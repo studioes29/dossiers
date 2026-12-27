@@ -6,6 +6,7 @@
   /* les jalons montrés au client, et ce qui les termine */
   var JALONS = {
     saison:[["Commande","accord"],["Cadrage","cadrage"],["Direction","direction_ok"],["Brochure","brochure_ok"],["Bon à tirer","bat_ok"],["Déclinaisons","livraison"]],
+    dates:[["Commande","accord"],["Votre brief","cadrage"],["Première date","direction_ok"],["Toutes vos dates","livraison"],["La saison","fin_saison"]],
     photo:[["Date réservée","accord"],["Déroulé","cadrage"],["Reportage","reportage"],["Photos","livraison"]],
     site:[["Commande","accord"],["Contenus","cadrage"],["Première version","version_ok"],["En ligne","livraison"]],
     pret:[["Commande","acompte"],["Ajustements","cadrage"],["Site ajusté","version_ok"],["En ligne","livraison"]],
@@ -18,7 +19,8 @@
   };
   /* une saison sans brochure, ou sans déclinaisons : seules les étapes commandées s'affichent */
   function commande(dv){ var t = ((dv && dv.lignes) || []).map(function(x){ return x.l; }).join("\n"), de = /d[ée]clinaison|[ée]v[ée]nement/i.test(t); return {de:de, br:!t || /brochure|cahier/i.test(t) || !de}; }
-  function jalons(D){ var L = JALONS[D.proc] || JALONS.message, q = D.proc === "saison" && ((D.devis || {}).lignes || []).length ? commande(D.devis) : null; return !q ? L : L.filter(function(x){ return q.br || !/^(brochure|bat)_ok$/.test(x[1]); }).map(function(x){ return x[1] === "livraison" && !q.de ? ["Fichiers", "livraison"] : x; }); }
+  function enDates(D){ var dv = D.devis || {}; return D.proc === "saison" && (dv.lignes || []).length > 0 && !commande(dv).br; }
+  function jalons(D){ if(enDates(D)) return JALONS.dates; var L = JALONS[D.proc] || JALONS.message, q = D.proc === "saison" && ((D.devis || {}).lignes || []).length ? commande(D.devis) : null; return !q ? L : L.filter(function(x){ return q.br || !/^(brochure|bat)_ok$/.test(x[1]); }).map(function(x){ return x[1] === "livraison" && !q.de ? ["Fichiers", "livraison"] : x; }); }
   function mo(o){ return o ? (o < 1e6 ? Math.max(1, Math.round(o / 1e3)) + " Ko" : String(Math.round(o / 1e5) / 10).replace(".", ",") + " Mo") : ""; }
   /* le cadrage : cinq questions au plus, tout est facultatif sauf ce qui bloque */
   var QUESTIONS = {
@@ -51,7 +53,7 @@
   function rendre(racine, D, api){
     var F = D.marque === "fill", E = {}, pub = D.type_client === "public", part = D.type_client === "particulier", dv = D.devis || {}, s = D.suivi || {};
     (D.etapes || []).forEach(function(k){ E[k] = 1; }); if(E.acompte) E.accord = 1;
-    var ferme = E.acompte || (E.accord && s.accord && s.accord.mode !== "carte"), der = (s.versions || [])[(s.versions || []).length - 1], relire = der && !der.reponse;
+    var DT = enDates(D), ferme = E.acompte || (E.accord && s.accord && s.accord.mode !== "carte"), der = (s.versions || [])[(s.versions || []).length - 1], relire = der && !der.reponse;
     var J = jalons(D).map(function(x){ return {t:x[0], f:x[1] === "accord" ? !!ferme : !!E[x[1]]}; }), cur = J.findIndex(function(x){ return !x.f; }); if(cur < 0) cur = J.length;
     racine.textContent = ""; racine.className = "pj" + (F ? " pj-f" : ""); racine._d = D;
     function feuille(c){ var x = h("section", {c:"pj-s" + (c ? " " + c : "")}); racine.appendChild(x); return x; }
@@ -119,6 +121,7 @@
           var rd = new FileReader(); rd.onload = function(){ v.fichier = {nom:fi.name, contenu:String(rd.result).split(",")[1]}; go(); }; rd.readAsDataURL(fi); });
         y.scrollIntoView({block:"start"});
       }
+      if((D.plan || []).length) return plan(D.plan, 1);
       var z = feuille("pj-2e"); titre(z, "Ensuite", "ce qui se passe après votre accord");
       z.appendChild(h("ol", {c:"pj-j"}, J.slice(1).map(function(j, n){ return h("li", null, h("b", null, String(n + 1)), h("span", null, j.t)); })));
     }
@@ -139,13 +142,13 @@
       x.appendChild(h("span", {c:"pj-ok1"}, ok())); titre(x, bon ? "C'est enregistré" : "C'est signé", pr ? "merci, " + pr : "merci", "h1");
       x.appendChild(h("p", {c:"pj-p"}, (bon ? "Votre bon de commande pour le devis n° " : "Le devis n° ") + (dv.num || "") + (bon ? " est reçu" : " est signé") + (A.le ? ", le " + heure(A.le) : "") + "." + (s.paye ? " Votre règlement de " + eur(s.paye) + " est bien reçu." : "") + (D.email ? " Vous le recevez par mail à " + D.email + "." : "")));
       if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, bon ? "Enregistrer le devis" : "Enregistrer le devis signé"));
-      var y = feuille("pj-n pj-sg"), D3 = {site:"La première version arrive ici, et le site est en ligne sous dix jours une fois vos éléments reçus.", pret:"Votre site est ajusté puis mis en ligne.", photo:vir ? "Votre date est réservée. Vous recevez le déroulé une semaine avant." : "Votre date est réservée. Vous recevez le déroulé une semaine avant.", saison:"Votre calendrier arrive le lendemain de vos réponses.", outil:"Vous essayez un premier écran avant la suite.", audit:"Les dates sur place sont fixées avec vos services.", relais:"Le relais commence sous 24 heures."}[D.proc] || "La suite apparaît ici, et un mail vous prévient.";
+      var y = feuille("pj-n pj-sg"), D3 = {site:"La première version arrive ici, et le site est en ligne sous dix jours une fois vos éléments reçus.", pret:"Votre site est ajusté puis mis en ligne.", photo:vir ? "Votre date est réservée. Vous recevez le déroulé une semaine avant." : "Votre date est réservée. Vous recevez le déroulé une semaine avant.", saison:DT ? "Une première date arrive ici, à relire. Les autres suivent." : "Votre calendrier arrive le lendemain de vos réponses.", outil:"Vous essayez un premier écran avant la suite.", audit:"Les dates sur place sont fixées avec vos services.", relais:"Le relais commence sous 24 heures."}[D.proc] || "La suite apparaît ici, et un mail vous prévient.";
       titre(y, "La suite", "étape par étape");
-      var E3 = pub ? [["Vos réponses", "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["Le travail commence", D3], ["La facture", F && !dv.total ? "À la fin de chaque mois, sur Chorus Pro." : "Après la livraison, sur Chorus Pro."]]
-        : vir ? [["Le virement", eur(D.acompte) + (F ? "" : " d'acompte") + ". La facture arrive par mail, avec le RIB."], ["Vos réponses", "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["À réception du virement", D3]]
-        : [["Vos réponses", "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["Le travail commence", D3], ["La facture", "Par mail, avec votre confirmation."]];
+      var E3 = pub ? [[DT ? "Votre brief" : "Vos réponses", DT ? "Vos dates sont déjà relevées. Cinq minutes, maintenant ou plus tard." : "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["Le travail commence", D3], ["La facture", F && !dv.total ? "À la fin de chaque mois, sur Chorus Pro." : "Après la livraison, sur Chorus Pro."]]
+        : vir ? [["Le virement", eur(D.acompte) + (F ? "" : " d'acompte") + ". La facture arrive par mail, avec le RIB."], [DT ? "Votre brief" : "Vos réponses", DT ? "Vos dates sont déjà relevées. Cinq minutes, maintenant ou plus tard." : "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["À réception du virement", D3]]
+        : [[DT ? "Votre brief" : "Vos réponses", DT ? "Vos dates sont déjà relevées. Cinq minutes, maintenant ou plus tard." : "Quelques questions, et vos fichiers. Dès maintenant ou plus tard."], ["Le travail commence", D3], ["La facture", "Par mail, avec votre confirmation."]];
       y.appendChild(h("ol", {c:"pj-su"}, E3.map(function(q, n){ return h("li", null, h("i", null, String(n + 1)), h("div", null, h("b", null, q[0]), h("span", null, q[1]))); })));
-      y.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ D.signe = 0; rendre(racine, D, api); scrollTo(0, 0); }}, h("span", null, "Répondre aux questions"), fl()));
+      y.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ D.signe = 0; rendre(racine, D, api); scrollTo(0, 0); }}, h("span", null, DT ? "Commencer mon brief" : "Répondre aux questions"), fl()));
       y.appendChild(h("p", {c:"pj-m"}, "Vous pouvez aussi fermer cette page : le lien reçu par mail y ramène."));
     }
     /* le devis en PDF : fabriqué par le serveur, le même partout */
@@ -159,7 +162,7 @@
     function menu(){
       var dn = (D.fil || []).slice(-1)[0], neuf = !!(dn && dn.qui === "toi" && dn.le > (s.fil_vu || "")), P = D.plan || [], av = -1, FA = D.factures || [], fini = E.livraison || s.livraison;
       P.forEach(function(q, n){ if(E[q.k] || q.k === "corrections" && E.version_ok) av = n; }); var pr = P[av + 1], np = 1 + FA.length + (s.versions || []).filter(function(v){ return v !== der || !relire; }).length + (s.documents || []).length;
-      var toi = relire || !E.cadrage, V = [["accueil", "Accueil", toi ? "à vous" : fini ? "tout est là" : "en cours", toi], ["deroule", "Déroulé", Math.min(av + 2, P.length) + " sur " + P.length], ["message", "Messages", neuf ? "nouveau" : dn ? dn.qui === "client" ? "envoyé" : "à jour" : "nous écrire", neuf], ["pieces", "Pièces", np + (np > 1 ? " fichiers" : " fichier")]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); });
+      var toi = relire || !E.cadrage || DT && s.mois && !s.mois.fait, V = [["accueil", "Accueil", toi ? "à vous" : fini ? "tout est là" : "en cours", toi], ["deroule", "Déroulé", Math.min(av + 2, P.length) + " sur " + P.length], ["message", "Messages", neuf ? "nouveau" : dn ? dn.qui === "client" ? "envoyé" : "à jour" : "nous écrire", neuf], ["pieces", "Pièces", np + (np > 1 ? " fichiers" : " fichier")]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); });
       var nav = h("nav", {c:"pj-nv", "aria-label":"Votre projet"}), lg = h("i", {c:"pj-lg", "aria-hidden":"true"}), B = {}, rg = function(v){ return V.map(function(q){ return q[0]; }).indexOf(v); };
       [].forEach.call(racine.children, function(x){ x.setAttribute("data-v", x.tagName === "FOOTER" ? "message" : x.id === "deroule" || x.id === "message" || x.id === "pieces" ? x.id : "accueil"); });
       /* en bref : seulement quand rien ne presse, ce qui vient et le dernier mot échangé */
@@ -186,7 +189,7 @@
     function vueProjet(){
       var FA = D.factures || [], due = FA.filter(function(q){ return !q.payee_le && !pub; })[0], vir0 = s.accord && s.accord.mode === "virement";
       var facVir = E.facture_a ? "La facture de " + eur(D.acompte) + " est partie par mail, avec le RIB." : "La facture de " + eur(D.acompte) + " arrive par mail, avec le RIB.", duVir = !pub && s.accord && s.accord.mode === "virement" && !s.paye && !E.acompte;
-      var x = feuille("pj-1"), fin = cur >= J.length; haut(x, D.structure || ""); titre(x, fin ? "Projet terminé" : "Votre projet", D.objet, "h1");
+      var x = feuille("pj-1"), fin = cur >= J.length; haut(x, D.structure || ""); titre(x, fin ? "Projet terminé" : "Votre projet", DT && s.titre || D.objet, "h1");
       x.appendChild(h("div", {c:"pj-a", role:"img", "aria-label":fin ? "Terminé" : "Étape " + (cur + 1) + " sur " + J.length + " : " + J[cur].t}, J.map(function(j, n){ return h("i", {c:j.f ? "f" : n === cur ? "c" : null}); })));
       x.appendChild(h("p", {c:"pj-e"}, h("b", null, fin ? "Tout est livré" : J[cur].t), h("span", null, fin ? "" : (cur + 1) + " sur " + J.length)));
       if(!E.livraison && s.accord && !pub) x.appendChild(h("p", {c:"pj-m"}, s.parent ? "Acompte réglé avec votre saison. Le reste se règle après la prise de vue." : s.paye || E.acompte ? E.cadrage ? "" : (s.accord.fois ? "Première mensualité réglée" : F ? "Règlement reçu" : "Acompte de " + eur(s.paye || D.acompte) + " reçu") + ". " + (vir0 ? "Le travail commence." : "La facture est dans vos pièces, plus bas.") : s.accord.mode === "virement" && !E.cadrage ? facVir + " En attendant, vous pouvez répondre aux questions." : ""));
@@ -195,7 +198,7 @@
       var y = feuille("pj-n");
       if((s.soir || []).length && !(E.livraison || s.livraison)){ var zs = feuille("pj-2e"); zs.id = "soir"; titre(zs, "Trois photos", "prêtes à publier"); racine.insertBefore(zs, y);
         s.soir.forEach(function(u, n){ zs.appendChild(h("a", {c:"pj-im", href:u + "&t=1", "aria-label":"Télécharger la photo " + (n + 1)}, h("img", {src:u, alt:"Photo " + (n + 1) + " de la soirée"}))); }); zs.appendChild(h("p", {c:"pj-m"}, "Touchez une photo pour la télécharger. Crédit : Studio ES. La sélection complète arrive sous trois jours.")); }
-      if(relire) relecture(y); else if(!E.cadrage) cadrage(y);
+      if(relire) relecture(y); else if(DT && !E.cadrage) brief(y); else if(!E.cadrage) cadrage(y); else if(DT && E.fin_saison) bilan(y); else if(DT && s.mois && !s.mois.fait) mois(y); else if(DT && (E.livraison || s.livraison)) pretes(y); else if(DT && !relire && !(der && der.reponse === "corriger")) prepare(y);
       else if(E.livraison || s.livraison){ titre(y, "À vous", "tout est là"); var Fi = s.livraison && s.livraison.fichiers || []; if(Fi.length){ if(s.livraison.mot) y.appendChild(h("p", null, s.livraison.mot));
           y.appendChild(h("ul", {c:"pj-lv"}, Fi.map(function(q){ return h("li", null, h("a", {href:q.lien, target:"_blank", rel:"noopener"}, h("span", {c:"pj-lv-v"}, q.vue ? h("img", {src:q.vue, alt:"", loading:"lazy"}) : null), h("span", null, h("b", null, q.t), q.taille ? h("small", null, mo(q.taille)) : null), fl())); }))); }
         else if(s.livraison && s.livraison.lien) y.appendChild(h("a", {c:"pj-b", href:s.livraison.lien, target:"_blank", rel:"noopener"}, h("span", null, D.proc === "site" || D.proc === "pret" ? "Voir mon site" : D.proc === "photo" ? "Télécharger les photos" : D.proc === "outil" ? "Ouvrir mon outil" : "Ouvrir mes fichiers"), fl())); else y.appendChild(h("p", null, "Vos fichiers vous ont été envoyés par mail.")); if(due) y.appendChild(h("p", {c:"pj-m"}, "Reste à régler : " + eur(due.montant) + " par virement" + (due.echeance ? ", avant le " + jour(due.echeance) : "") + ". Le RIB est sur la facture " + due.num + ", dans vos pièces.")); }
@@ -203,8 +206,9 @@
       else if(der && der.reponse){ var dac = der.reponse === "ok"; y.appendChild(h("span", {c:"pj-ok1"}, ok())); titre(y, dac ? "C'est validé" : "C'est noté", dac ? der.t : "vos corrections sont bien arrivées"); y.appendChild(h("p", null, dac ? apresAccord(der.etape) + " Rien à faire de votre côté : un mail vous prévient." : "La nouvelle version arrive ici, avec un mail. Rien à faire d'ici là.")); if(!dac && der.remarque) y.appendChild(h("details", {c:"pj-d"}, h("summary", null, "Ce que vous avez demandé"), h("p", null, der.remarque))); }
       else if(D.proc === "relais" && !E.prise){ titre(y, "Votre espace", "pour écrire vos demandes"); y.appendChild(h("p", null, "Vos réponses sont reçues, merci. Ouvrez votre espace en deux minutes : vous y écrivez vos premières demandes, elles sont lancées le jour où le relais commence.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
       else { titre(y, "Rien à faire", "nous avançons"); y.appendChild(h("p", null, typo(D.proc === "photo" ? E.reportage || (s.soir || []).length ? "Le tri et le traitement de vos photos sont en cours. La sélection complète arrive ici, et un mail vous prévient." : "Vos réponses sont reçues. " + (s.date ? "Rendez-vous le " + jourL(s.date) + ". " : "") + "Une semaine avant, un récapitulatif vous arrive par mail : vous pourrez encore tout ajuster." : D.proc === "outil" ? "Vos réponses sont reçues. Un premier écran se prépare, qui marche vraiment : il arrive ici pour que vous l'essayiez, et un mail vous prévient." : D.proc === "site" ? "Vos réponses sont reçues. La première version de votre site se prépare : elle arrive ici pour relecture, et un mail vous prévient." : "Vos réponses sont reçues. La prochaine étape apparaît ici, et un mail vous prévient."))); }
+      if(DT && E.cadrage && !relire) mur();
       if((E.livraison || s.livraison) && s.mensuel) suivi(s.mensuel);
-      if((D.plan || []).length){ if(!(E.livraison || s.livraison)) plan(D.plan); }
+      if((D.plan || []).length){ if(DT || !(E.livraison || s.livraison)) plan(D.plan); }
       else if((s.calendrier || []).length){ var c = feuille("pj-2e"); titre(c, "Le calendrier", "les dates à retenir"); c.appendChild(h("ul", {c:"pj-l"}, s.calendrier.map(function(q){ return h("li", null, h("span", null, q.t), h("b", null, q.d ? jour(q.d) : q.q || "")); }))); }
       (D.liees || []).forEach(function(q){ var c2 = feuille("pj-2e"), so = q.proc === "photo"; titre(c2, so ? maj(String(q.objet || "votre soirée photo").replace(/^votre /, "")) : "Votre saison", so ? q.date ? jourL(q.date) : "la date reste à fixer" : "sa page, ses fichiers"); if(so) c2.appendChild(h("p", null, "Les détails pratiques se règlent un mois avant. Elle se facture après la prise de vue.")); c2.appendChild(h("a", {c:"pj-b", href:location.pathname + "#" + q.jeton, onclick:function(){ setTimeout(function(){ location.reload(); }, 0); }}, h("span", null, so ? "Préparer la soirée" : "Revenir à la saison"), fl())); });
       var docs = (s.documents || []).slice(), vs = (s.versions || []).filter(function(v){ return v !== der || !relire; });
@@ -217,12 +221,12 @@
     }
 
     /* le déroulé : ce qui est fait, ce qui vient, qui agit. L'étape en cours est ouverte, les autres se touchent. */
-    function plan(L){
+    function plan(L, avant){
       var z = feuille("pj-2e"), ol = h("ol", {c:"pj-pl"}), fait = function(q){ return !!E[q.k] || q.k === "corrections" && !!E.version_ok; }, der = -1, dates = L.some(function(q){ return q.d; }), jours = L.some(function(q){ return /^(semaine|jour) \d/.test(q.w || ""); });
-      L.forEach(function(q, n){ if(fait(q)) der = n; }); z.id = "deroule"; titre(z, "Étape par étape", dates ? "le déroulé, avec ses dates" : "le déroulé de votre projet");
+      L.forEach(function(q, n){ if(fait(q)) der = n; }); z.id = "deroule"; titre(z, "Étape par étape", avant ? D.depart ? "si vous signez avant le " + jour(D.depart) : "ce qui se passe après votre accord" : dates ? "le déroulé, avec ses dates" : "le déroulé de votre projet");
       L.forEach(function(q, n){ var f = n <= der, c = n === der + 1, d = q.d ? jourL(q.d).replace(/ \d{4}$/, "") : q.w || "";
-        ol.appendChild(h("li", {c:f ? "f" : c ? "c" : null}, h("details", {open:c}, h("summary", null, h("i", null, f ? ok() : String(n + 1)), h("span", null, h("b", null, q.t), h("small", null, maj(f ? "fait" : q.q && q.d ? "avant le " + d : d))), q.q && !f ? h("em", null, "À vous") : null), q.x ? h("p", null, typo(q.x)) : null))); });
-      z.appendChild(ol); z.appendChild(h("p", {c:"pj-m"}, dates ? "Un retour plus tard que prévu décale la suite d'autant. Une date tombe mal ? Écrivez-moi, on la déplace." : jours ? "En jours ouvrés, à partir de vos réponses. Les dates exactes arrivent juste après." : ""));
+        ol.appendChild(h("li", {c:f ? "f" : c ? "c" : null}, h("details", {open:c || avant && !n}, h("summary", null, h("i", null, f ? ok() : String(n + 1)), h("span", null, h("b", null, q.t), h("small", null, maj(f ? "fait" : q.q && q.d ? "avant le " + d : d))), q.q && !f ? h("em", null, "À vous") : null), q.x ? h("p", null, typo(q.x)) : null))); });
+      z.appendChild(ol); z.appendChild(h("p", {c:"pj-m"}, avant ? "Tout se passe sur cette page : vos réponses, vos relectures, vos fichiers et nos échanges." : dates ? "Un retour plus tard que prévu décale la suite d'autant. Une date tombe mal ? Écrivez-moi, on la déplace." : jours ? "En jours ouvrés, à partir de vos réponses. Les dates exactes arrivent juste après." : ""));
     }
 
     function suivi(m){
@@ -265,6 +269,142 @@
         envoyer(f, bt, {action:"cadrage", reponses:r}, function(d){ try{ localStorage.removeItem(cle); }catch(e){} rendre(racine, d, api); scrollTo(0, 0); }); });
       y.appendChild(f);
     }
+    /* ---------- dix dates : le client retrouve ses dates du brief au bilan, la page se remplit au fil du projet ---------- */
+    function nbDates(){ var m = /([0-9]+)\s+(?:[ée]v[ée]nement|date)/i.exec((dv.lignes || []).map(function(x){ return x.l; }).join("\n")); return m ? Number(m[1]) : 10; }
+    function enLettres(n){ return ["zéro","une","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze"][n] || String(n); }
+    function dj(d, o){ o.timeZone = "UTC"; return new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", o); }
+    function pave(q){ return h("span", {c:"dt-p"}, h("small", null, dj(q.d, {weekday:"short"})), h("b", null, String(Number(q.d.slice(8)))), h("small", null, dj(q.d, {month:"short"}))); }
+    function quandD(q){ return dj(q.d, {weekday:"long", day:"numeric", month:"long"}).replace(/ 1 /, " 1er ") + (q.h ? ", " + q.h : ""); }
+    function listeD(L){ var t = L.map(function(q){ return "« " + q.t + " »"; }); return t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1]; }
+    function fichier(nom, multi, fait, accept){ var i = h("input", {type:"file", multiple:multi || null, accept:accept || "image/*,.pdf,.svg,.ai,.eps,.zip", "aria-label":nom}); i.addEventListener("change", function(){ var L = [].slice.call(i.files); i.value = ""; if(L.length) fait(L); }); return i; }
+    function copier(bt, t){ var fin = function(m){ var a = bt.textContent; bt.textContent = m; setTimeout(function(){ bt.textContent = a; }, 2200); }; try{ navigator.clipboard.writeText(t).then(function(){ fin("Copié"); }, function(){ fin("Copie impossible"); }); }catch(e){ fin("Copie impossible"); } }
+
+    /* le brief : quatre étapes déjà à moitié remplies, gardées à chaque geste */
+    function brief(y){
+      var N = nbDates(), P = (s.programme || []).slice(), cle = "pj-br-" + (D.jeton || ""), B = {e:-1, sel:null, plus:[], cor:{}, ph:{}, dem:{}, vrac:0, id:"", logos:[], envie:"", qui:"", tel:"", ou:[], taille:""}, R = {};
+      Object.assign(B, s.brief || {}); if(api) try{ Object.assign(B, JSON.parse(localStorage.getItem(cle) || "{}")); }catch(e){}
+      if(!B.sel) B.sel = P.slice(0).filter(function(q){ return q.on !== false; }).slice(0, N).map(function(q){ return q.id; });
+      var garde = null; function garder(){ if(!api) return; try{ localStorage.setItem(cle, JSON.stringify(B)); }catch(e){} clearTimeout(garde); garde = setTimeout(function(){ api({action:"brief", brief:B}); }, 1200); }
+      function toutes(){ return P.concat(B.plus).map(function(q){ return Object.assign({}, q, B.cor[q.id] || {}); }).sort(function(a, b){ return a.d < b.d ? -1 : 1; }); }
+      function choisies(){ return toutes().filter(function(q){ return B.sel.indexOf(q.id) >= 0; }); }
+      var T = [["Vos dates", P.length ? "déjà relevées dans votre programme" : "cochées dans votre programme"], ["Vos photos", "en vrac, on les range"], ["Votre identité", s.identite ? "reprise de votre brochure" : "logo, couleurs, partenaires"], ["Qui, et où", "une personne, quelques lieux"]], z = h("div", {c:"br"});
+      y.appendChild(z); dessiner();
+
+      function dessiner(bouge){ z.textContent = ""; if(B.e < 0) accueil(); else if(B.e > 3) relu(); else etape(); if(bouge) y.scrollIntoView({block:"start", behavior:"auto"}); }
+      function aller(n){ B.e = n; garder(); dessiner(1); }
+      function etat(n){ return n === 0 ? B.vu0 : n === 1 ? B.vu1 : n === 2 ? B.vu2 : B.vu3; }
+
+      function accueil(){ titre(z, "Votre brief", "quatre étapes, cinq minutes");
+        z.appendChild(h("p", null, P.length ? "La moitié est faite : vos dates et votre identité sont déjà relevées. Vous vérifiez, vous complétez." : "Ce que vous ne savez pas encore peut attendre."));
+        z.appendChild(h("ol", {c:"br-l"}, T.map(function(q, n){ return h("li", null, h("button", {type:"button", onclick:function(){ aller(n); }}, h("i", {c:etat(n) ? "f" : null}, etat(n) ? ok() : String(n + 1)), h("span", null, h("b", null, q[0]), h("small", null, q[1])), fl())); })));
+        z.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ aller(0); }}, h("span", null, "Commencer"), fl()));
+        z.appendChild(h("a", {c:"pj-t", href:CAL, target:"_blank", rel:"noopener"}, "Plutôt en parler : choisir un créneau")); }
+
+      function etape(){ var n = B.e, c = h("div", {c:"br-c"});
+        z.appendChild(h("div", {c:"br-h"}, h("div", {c:"br-a", "aria-hidden":"true"}, T.map(function(_, k){ return h("i", {c:k < n ? "f" : k === n ? "c" : null}); })), h("span", null, (n + 1) + " sur 4")));
+        titre(z, T[n][0], T[n][1]); z.appendChild(c); [dates, photos, identite, qui][n](c);
+        var er = h("p", {c:"pj-er", role:"alert", hidden:true}); z.appendChild(er);
+        z.appendChild(h("div", {c:"br-n"}, h("button", {c:"pj-b cl", type:"button", onclick:function(){ aller(n - 1); }}, "Retour"), h("button", {c:"pj-b", type:"button", onclick:function(){ if(!n && !B.sel.length){ er.textContent = "Cochez au moins une date."; er.hidden = false; return; } B["vu" + n] = 1; aller(B.retour ? (B.retour = 0, 4) : n + 1); }}, h("span", null, B.retour ? "Enregistrer" : "Continuer"), fl())));
+        z.appendChild(h("p", {c:"pj-m"}, "Tout est gardé à mesure. Vous pouvez fermer, reprendre plus tard, ou laisser un collègue finir : le lien de cette page suffit.")); }
+
+      /* 1. les dates, relevées d'avance : on décoche, on corrige, on ajoute */
+      function dates(c){ var ul = h("ul", {c:"br-d"}), cp = h("p", {c:"br-k", role:"status"}), ouvert = null;
+        function compte(m){ var k = B.sel.length; cp.textContent = ""; cp.appendChild(h("b", null, typo(k + " sur " + N))); cp.appendChild(h("span", null, typo(m || (k < N ? "Il en reste " + enLettres(N - k) + " à choisir, maintenant ou plus tard." : "Le compte est bon.")))); cp.classList.toggle("al", !!m); }
+        function champs(q, fait){ var f = h("form", {c:"br-f", novalidate:true}, champ("t", "Titre", "", q.t), h("div", {c:"pj-2"}, champ("d", "Date", "", q.d, {type:"date"}), champ("h", "Horaire", "20 h 30", q.h)), h("button", {c:"pj-b cl", type:"submit"}, h("span", null, q.id ? "Enregistrer" : "Ajouter cette date"))); f.addEventListener("submit", function(e){ e.preventDefault(); var v = {t:f.elements.t.value.trim(), d:f.elements.d.value, h:f.elements.h.value.trim()}; if(!v.t || !v.d) return; fait(v); }); return f; }
+        function lister(){ ul.textContent = ""; toutes().forEach(function(q){ var on = B.sel.indexOf(q.id) >= 0, i = h("input", {type:"checkbox"}); i.checked = on; i.addEventListener("change", function(){ if(i.checked && B.sel.length >= N){ i.checked = false; return compte("Décochez-en une d'abord. Une date de plus ? 75 €, dites-le-nous dans les messages."); } if(i.checked) B.sel.push(q.id); else B.sel.splice(B.sel.indexOf(q.id), 1); li.classList.toggle("on", i.checked); garder(); compte(); });
+            var li = h("li", {c:on ? "on" : null}, h("label", null, i, pave(q), h("span", {c:"br-t"}, h("b", null, q.t), h("small", null, [q.h, q.g].filter(Boolean).join(", "))), h("span", {c:"br-x"}, ok())), h("button", {c:"br-m", type:"button", "aria-expanded":String(ouvert === q.id), onclick:function(){ ouvert = ouvert === q.id ? null : q.id; lister(); }}, "Corriger"));
+            if(ouvert === q.id) li.appendChild(champs(q, function(v){ B.cor[q.id] = v; ouvert = null; garder(); lister(); })); ul.appendChild(li); });
+          var aj = h("li", {c:"br-aj"}, h("button", {type:"button", c:"pj-t", onclick:function(){ ouvert = ouvert === "+" ? null : "+"; lister(); }}, "Ajouter une date qui manque")); if(ouvert === "+") aj.appendChild(champs({}, function(v){ v.id = "p" + Date.now(); B.plus.push(v); if(B.sel.length < N) B.sel.push(v.id); ouvert = null; garder(); lister(); compte(); })); ul.appendChild(aj); }
+        lister(); compte(); c.appendChild(cp); c.appendChild(ul); }
+
+      /* 2. les photos : tout d'un coup, ou date par date ; ce qui manque se demande à la compagnie */
+      function photos(c){ var ul = h("ul", {c:"br-p"}), info = h("p", {c:"pj-m", role:"status"}), ordre = null;
+        function poser(f, q){ var u = /^image\//.test(f.type) ? URL.createObjectURL(f) : ""; if(q){ B.ph[q.id] = 1; delete B.dem[q.id]; R[q.id] = u; } else B.vrac++; if(api) alleger(f).then(function(x){ return api({action:"joindre", date:q ? q.id : null, nom:x.nom, contenu:x.contenu}); }).then(function(r){ if(r && r.fichiers) D.fichiers = r.fichiers; }, function(){}); }
+        function net(t){ return t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, ""); }
+        function lister(){ var C = choisies(), m = C.filter(function(q){ return !B.ph[q.id] && !q.photo; }).length; ul.textContent = ""; if(!ordre) ordre = C.filter(function(q){ return !B.ph[q.id] && !q.photo; }).concat(C.filter(function(q){ return B.ph[q.id] || q.photo; })).map(function(q){ return q.id; }); /* ce qui manque d'abord, sans bouger ensuite */ C.sort(function(a, b){ return ordre.indexOf(a.id) - ordre.indexOf(b.id); });
+          C.forEach(function(q){ var a = B.ph[q.id] || q.photo, src = R[q.id] || q.photo, dem = B.dem[q.id], li = h("li", null, h("span", {c:"br-v"}, src ? h("img", {src:src, alt:""}) : a ? ok() : h("b", null, String(Number(q.d.slice(8))))), h("span", {c:"br-t"}, h("b", null, q.t), h("small", null, a ? "Reçue" : dem ? "La compagnie l'envoie" : dj(q.d, {day:"numeric", month:"long"}))));
+            li.appendChild(h("label", {c:"br-o"}, fichier("Photo de " + q.t, 0, function(L){ poser(L[0], q); garder(); lister(); }), h("span", null, a ? "Changer" : "Ajouter")));
+            if(!a) li.appendChild(dem ? h("button", {type:"button", c:"br-dm", onclick:function(e){ copier(e.currentTarget, "Bonjour,\n\nNous préparons la communication de « " + q.t + " », le " + quandD(q) + (D.structure ? ", à " + D.structure : "") + ". Pourriez-vous nous envoyer une photo en haute définition, avec le crédit et les mentions à faire figurer ?\n\nVous pouvez la déposer directement ici : " + (D.depot || location.href) + "\n\nMerci beaucoup,"); }}, "Copier la demande à lui envoyer") : h("button", {type:"button", c:"br-dm", onclick:function(){ B.dem[q.id] = 1; garder(); lister(); }}, "La compagnie doit l'envoyer")); ul.appendChild(li); });
+          info.textContent = typo((B.vrac ? B.vrac + (B.vrac > 1 ? " fichiers à ranger : on s'en charge. " : " fichier à ranger : on s'en charge. ") : "") + (m ? "Il en manque " + enLettres(m) + ". Vous pourrez les ajouter plus tard, le travail commence sans attendre." : "Toutes vos dates ont leur photo.")); }
+        c.appendChild(h("div", {c:"pj-fi"}, h("label", null, fichier("Toutes vos photos", 1, function(L){ var C = choisies(); L.forEach(function(f){ var k = net(f.name), q = C.filter(function(x){ return !B.ph[x.id] && !x.photo && k.indexOf(net(x.t)) >= 0; })[0]; poser(f, q); }); garder(); lister(); }), h("span", null, h("b", null, "Tout envoyer d'un coup"), h("small", null, "Un dossier de photos, même sans noms. On retrouve chaque spectacle.")))));
+        lister(); c.appendChild(ul); c.appendChild(info); }
+
+      /* 3. l'identité : ce que nous avons lu, à confirmer */
+      function identite(c){ var I = s.identite; if(I){ c.appendChild(h("div", {c:"br-i"}, h("img", {src:I.img, alt:"La couverture de votre brochure"}), h("div", null, h("p", null, "Vos couleurs"), h("div", {c:"br-co"}, I.couleurs.map(function(k){ return h("i", {style:"background:" + k}); })), h("p", null, "Votre écriture"), h("strong", {style:I.police ? "font-family:'" + I.police + "',var(--b)" : null}, I.mot || D.structure)))); 
+          c.appendChild(h("p", {c:"pj-q"}, "C'est bien elle ?")); c.appendChild(choix("ident", [["oui", "Oui, on garde cette identité"], ["non", "Elle a changé", "Déposez la nouvelle charte plus bas"]], B.id || "oui", function(v){ B.id = v; garder(); })); }
+        var lg = h("p", {c:"pj-m"}, B.logos.join(", ")); c.appendChild(h("div", {c:"pj-fi"}, h("label", null, fichier("Logos et charte", 1, function(L){ L.forEach(function(f){ B.logos.push(f.name); if(api) alleger(f).then(function(x){ return api({action:"joindre", nom:x.nom, contenu:x.contenu}); }).catch(function(){}); }); lg.textContent = B.logos.join(", "); garder(); }), h("span", null, h("b", null, "Vos logos et ceux des partenaires"), h("small", null, "Région, département, mécènes : ceux qui doivent figurer"))))); c.appendChild(lg);
+        var e = champ("envie", "Une envie, une chose à éviter ?", "Plus de couleur que l'an dernier, jamais de texte sur un visage…", B.envie, {long:1}); e.querySelector("textarea").addEventListener("input", function(ev){ B.envie = ev.target.value; garder(); }); c.appendChild(e); }
+
+      /* 4. qui valide, et où cela se verra */
+      function qui(c){ [["qui", "Qui valide les visuels ?", "Prénom et nom", {auto:"name"}], ["tel", "Son téléphone", "Pour une question urgente seulement", {type:"tel", auto:"tel"}]].forEach(function(q){ var e = champ(q[0], q[1], q[2], B[q[0]] || (q[0] === "qui" && D.contact !== D.structure ? D.contact : ""), q[3]); e.querySelector("input").addEventListener("input", function(ev){ B[q[0]] = ev.target.value; garder(); }); if(q[0] === "qui" && !B.qui && D.contact !== D.structure) B.qui = D.contact || ""; c.appendChild(e); });
+        c.appendChild(h("p", {c:"pj-q"}, "Où verra-t-on vos dates ?")); c.appendChild(h("div", {c:"br-ch", role:"group", "aria-label":"Où verra-t-on vos dates ?"}, ["Dans le hall", "En ville", "Sur les réseaux", "Sur le site", "Dans la lettre", "Sur un écran"].map(function(t){ var b = h("button", {type:"button", "aria-pressed":String(B.ou.indexOf(t) >= 0)}, t); b.addEventListener("click", function(){ var k = B.ou.indexOf(t); if(k < 0) B.ou.push(t); else B.ou.splice(k, 1); b.setAttribute("aria-pressed", String(k < 0)); garder(); }); return b; })));
+        var e = champ("taille", "Une taille particulière ?", "L'écran du hall fait 1080 par 1920", B.taille); e.querySelector("input").addEventListener("input", function(ev){ B.taille = ev.target.value; garder(); }); c.appendChild(e); }
+
+      /* tout relire sur un écran, puis envoyer */
+      function relu(){ var C = choisies(), m = C.filter(function(q){ return !B.ph[q.id] && !q.photo; }); titre(z, "Votre brief", "relisez, envoyez");
+        var L = [["Vos dates", enLettres(C.length) + (C.length > 1 ? " dates, du " : " date, le ") + dj(C[0].d, {day:"numeric", month:"long"}) + (C.length > 1 ? " au " + dj(C[C.length - 1].d, {day:"numeric", month:"long"}) : "")], ["Vos photos", m.length ? (C.length - m.length) + " reçues sur " + C.length + (B.vrac ? ", " + B.vrac + " à ranger" : "") + ". Le reste peut suivre" : "toutes reçues"], ["Votre identité", [B.id === "non" ? "elle a changé" : "celle de votre brochure", B.logos.length ? B.logos.length + (B.logos.length > 1 ? " logos" : " logo") : "", B.envie.trim() ? "« " + B.envie.trim() + " »" : ""].filter(Boolean).join(", ")], ["Qui, et où", [B.qui ? B.qui + " valide" : "", maj(B.ou.join(", ").toLowerCase()), B.taille].filter(Boolean).join(". ") || "à préciser plus tard"]];
+        z.appendChild(h("ol", {c:"br-l"}, L.map(function(q, n){ return h("li", null, h("button", {type:"button", "aria-label":"Modifier : " + q[0], onclick:function(){ B.retour = 1; aller(n); }}, h("i", {c:"f"}, ok()), h("span", null, h("b", null, q[0]), h("small", null, maj(q[1]))), h("em", null, "Modifier"))); })));
+        var f = h("form", {novalidate:true}), bt = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Envoyer mon brief"), fl()); f.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); f.appendChild(bt); f.addEventListener("submit", function(e){ e.preventDefault(); var rep = {}; L.forEach(function(q){ rep[q[0]] = q[1]; }); envoyer(f, bt, {action:"cadrage", brief:B, dates:C, reponses:rep}, function(d){ try{ localStorage.removeItem(cle); }catch(e2){} rendre(racine, d, api); scrollTo(0, 0); }); }); z.appendChild(f);
+        z.appendChild(h("p", {c:"pj-m"}, "Vous pourrez encore changer d'avis après l'envoi : un message suffit.")); }
+    }
+
+    /* les dates au mur : un numéro, puis une photo, puis l'affiche */
+    function mur(){
+      var A = s.dates || [], z = feuille("pj-2e"), auj = D.auj || new Date().toISOString().slice(0, 10), v = A.filter(function(q){ return q.vue; }).length, pas = A.filter(function(q){ return q.d < auj; }).length; if(!A.length) return;
+      z.id = "dates"; titre(z, "Vos dates", E.fin_saison ? "toute la saison" : E.livraison ? pas ? enLettres(pas) + (pas > 1 ? " passées, " : " passée, ") + enLettres(A.length - pas) + " à venir" : "toutes prêtes" : v ? enLettres(v) + " sur " + enLettres(A.length) + ", les autres suivent" : "en préparation");
+      z.appendChild(h("ul", {c:"mu"}, A.map(function(q){ var im = q.vue || q.photo; return h("li", null, h("button", {type:"button", c:(q.vue ? "v" : q.photo ? "p" : "n") + (q.d < auj && !E.fin_saison ? " pa" : "") + (q.chg ? " ch" : ""), "aria-label":q.t + ", " + quandD(q), onclick:function(){ fiche(q); }}, h("span", null, im ? h("img", {src:im, alt:"", loading:"lazy"}) : h("b", null, String(Number(q.d.slice(8))))), h("small", null, dj(q.d, {day:"numeric", month:"short"}).replace(/^1 /, "1er ")))); })));
+      z.appendChild(h("p", {c:"pj-m"}, E.livraison ? "Touchez une date pour ses fichiers, ou pour signaler un changement." : "Touchez une date pour voir où elle en est, ou y ajouter une photo.")); }
+
+    /* une date : ses visuels, ses fichiers, un changement à signaler */
+    function fiche(q){
+      var g = h("dialog", {c:"fd", "aria-label":q.t}), z = h("div", {c:"fd-z"}), F5 = q.fichiers || []; g.appendChild(z);
+      z.appendChild(h("div", {c:"fd-h"}, pave(q), h("div", null, h("h2", null, q.t), h("p", null, maj([q.h, q.g].filter(Boolean).join(", ")))), h("button", {type:"button", c:"fd-x", "aria-label":"Fermer", onclick:function(){ g.close(); }}, svg("0 0 24 24", '<path d="M6 6l12 12M18 6L6 18"/>', "pj-i"))));
+      if(q.chg) z.appendChild(h("p", {c:"fd-c"}, h("b", null, q.chg.t), h("br"), q.chg.x));
+      if(F5.length){ z.appendChild(h("ul", {c:"fd-g", tabindex:"0", "aria-label":"Les visuels, à balayer"}, F5.map(function(f){ return h("li", null, h("img", {src:f.vue, alt:f.t + " de " + q.t}), h("a", {href:f.lien || f.vue, target:"_blank", rel:"noopener", download:true}, h("span", null, h("b", null, f.t), h("small", null, f.x || "")), svg("0 0 24 24", '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', "pj-i"))); })));
+        if(q.zip) z.appendChild(h("a", {c:"pj-b", href:q.zip, target:"_blank", rel:"noopener"}, h("span", null, "Tout télécharger pour cette date"), fl())); }
+      else { z.appendChild(h("p", null, q.photo ? "La photo est là. Les visuels arrivent ici dès qu'ils sont prêts." : "Il manque la photo. Le reste avance sans l'attendre."));
+        if(!q.photo) z.appendChild(h("div", {c:"pj-fi"}, h("label", null, fichier("Photo de " + q.t, 0, function(L){ var u = URL.createObjectURL(L[0]); q.photo = u; g.close(); if(api) alleger(L[0]).then(function(x){ return api({action:"joindre", date:q.id, nom:x.nom, contenu:x.contenu}); }).catch(function(){}); refaire(); }), h("span", null, h("b", null, "Ajouter la photo"), h("small", null, "Avec son crédit dans le nom du fichier, si vous l'avez"))))); }
+      if(!E.fin_saison) z.appendChild(change([q], function(){ g.close(); refaire(); }));
+      if(racine._aller) z.appendChild(h("button", {c:"pj-t", type:"button", onclick:function(){ g.close(); racine._aller("message"); var ta = racine.querySelector("#pj-msg"); if(ta){ ta.value = "À propos de « " + q.t + " », le " + dj(q.d, {day:"numeric", month:"long"}) + " : "; ta.dispatchEvent(new Event("input")); ta.focus(); } }}, "Une question sur cette date"));
+      g.addEventListener("click", function(e){ if(e.target === g) g.close(); }); g.addEventListener("close", function(){ g.remove(); }); racine.appendChild(g); if(g.showModal) g.showModal(); }
+    function refaire(){ var v = racine.getAttribute("data-vue"); rendre(racine, D, api); if(v && v !== "accueil" && racine._aller) racine._aller(v); }
+
+    /* signaler un changement : on choisit, on précise en deux mots, le visuel est refait */
+    function change(L, fait){
+      var CH = [["horaire", "L'horaire", "Le nouvel horaire"], ["lieu", "La salle", "La nouvelle salle"], ["complet", "C'est complet", "Une précision, s'il y en a une"], ["report", "C'est reporté", "La nouvelle date, si elle est connue"], ["annule", "C'est annulé", "Ce qu'il faut annoncer"], ["autre", "Autre chose", "Ce qui change"]], quoi = "", cible = L[0];
+      var f = h("form", {c:"cg", novalidate:true}), d = h("details", {c:"cg-d"}, h("summary", null, "Quelque chose change ?"), f), pr = h("div", {hidden:true}), i = champ("precision", "", "", ""), bt = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Prévenir le studio"), fl());
+      if(L.length > 1) f.appendChild(choix("laquelle", L.map(function(q){ return [q.id, q.t, quandD(q)]; }), cible.id, function(v){ cible = L.filter(function(q){ return q.id === v; })[0]; }));
+      f.appendChild(h("div", {c:"br-ch", role:"group", "aria-label":"Ce qui change"}, CH.map(function(q){ var b = h("button", {type:"button", "aria-pressed":"false"}, q[1]); b.addEventListener("click", function(){ quoi = q[0]; [].forEach.call(b.parentNode.children, function(o){ o.setAttribute("aria-pressed", String(o === b)); }); i.querySelector("b").textContent = q[2]; pr.hidden = false; }); return b; })));
+      pr.appendChild(i); pr.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); pr.appendChild(bt); f.appendChild(pr);
+      f.addEventListener("submit", function(e){ e.preventDefault(); if(!quoi) return; var x = i.querySelector("input").value.trim(), n = CH.filter(function(q){ return q[0] === quoi; })[0][1]; envoyer(pr, bt, {action:"date", id:cible.id, quoi:quoi, texte:x}, function(){ var q = (s.dates || []).filter(function(o){ return o.id === cible.id; })[0]; if(q) q.chg = {t:n + (x ? " : " + x : ""), x:"C'est noté. Le nouveau visuel arrive ici, et un mail vous prévient."}; fait(); }); });
+      return d; }
+
+    /* pendant la préparation : rien ne presse, mais ce qui manque se dépose ici */
+    function prepare(y){ var M = (s.dates || []).filter(function(q){ return !q.photo && !q.vue; }), ok1 = E.direction_ok;
+      if(ok1) y.appendChild(h("span", {c:"pj-ok1"}, ok())); titre(y, ok1 ? "C'est validé" : M.length ? "Rien d'urgent" : "Rien à faire", ok1 ? "les autres dates arrivent" : "nous avançons");
+      var pl = (D.plan || []).filter(function(q){ return q.k === (ok1 ? "livraison" : "direction"); })[0]; y.appendChild(h("p", null, ok1 ? "Vos autres dates se préparent sur cette base." : "Votre brief est bien arrivé. Une première date se prépare : c'est sur elle qu'on se met d'accord.", pl && pl.d ? " Elle" + (ok1 ? "s arrivent" : " arrive") + " ici le " + jourL(pl.d).replace(/ \d{4}$/, "") + ", avec un mail." : ""));
+      if(M.length){ y.appendChild(h("p", {c:"pj-q"}, "Quand vous pourrez")); y.appendChild(h("ul", {c:"br-p"}, M.map(function(q){ return h("li", null, h("span", {c:"br-v"}, h("b", null, String(Number(q.d.slice(8))))), h("span", {c:"br-t"}, h("b", null, "La photo de « " + q.t + " »"), h("small", null, "Le reste avance sans l'attendre")), h("label", {c:"br-o"}, fichier("Photo de " + q.t, 0, function(L){ q.photo = URL.createObjectURL(L[0]); if(api) alleger(L[0]).then(function(x){ return api({action:"joindre", date:q.id, nom:x.nom, contenu:x.contenu}); }).catch(function(){}); refaire(); }), h("span", null, "Ajouter"))); }))); } }
+
+    /* livré : la prochaine date d'abord, puis tout le reste */
+    function pretes(y){ var auj = D.auj || new Date().toISOString().slice(0, 10), A = (s.dates || []).filter(function(q){ return q.d >= auj; }), p = A[0]; if(!p){ titre(y, "À vous", "tout est là"); return; }
+      titre(y, s.mois && s.mois.fait ? "C'est noté" : "Vos fichiers", s.mois && s.mois.fait ? s.mois.fait === "change" ? "on s'en occupe" : "rien ne change" : "prêts à imprimer, à publier");
+      y.appendChild(h("p", null, s.mois && s.mois.fait ? "Merci. Vos visuels restent disponibles ici jusqu'à la dernière date." : s.livraison && s.livraison.mot || "Chaque date a son affiche, sa publication, sa story, sa bannière et son visuel d'écran."));
+      y.appendChild(h("button", {c:"pc", type:"button", onclick:function(){ fiche(p); }}, h("img", {src:p.vue || p.photo, alt:""}), h("span", null, h("small", null, "La prochaine"), h("b", null, p.t), h("small", null, maj(quandD(p)))), fl()));
+      if(s.livraison && s.livraison.lien) y.appendChild(h("a", {c:"pj-b", href:s.livraison.lien, target:"_blank", rel:"noopener"}, h("span", null, "Tout télécharger"), fl())); }
+
+    /* une fois par mois, une seule question pour toutes les dates du mois suivant */
+    function mois(y){ var I = s.mois.ids, L = (s.dates || []).filter(function(q){ return I.indexOf(q.id) >= 0; }), nom = dj(s.mois.m + "-01", {month:"long"});
+      titre(y, "Vos dates " + (/^[ao]/.test(nom) ? "d'" : "de ") + nom, "rien ne change ?"); y.appendChild(h("ul", {c:"mo"}, L.map(function(q){ return h("li", null, h("button", {type:"button", onclick:function(){ fiche(q); }}, h("img", {src:q.vue, alt:""}), h("span", null, h("b", null, q.t), h("small", null, maj(quandD(q)))))); })));
+      var f = h("form", {novalidate:true}), b = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Rien ne change"), ok()); f.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); f.appendChild(b); f.addEventListener("submit", function(e){ e.preventDefault(); envoyer(f, b, {action:"mois", mois:s.mois.m, ok:1}, function(){ s.mois.fait = "ok"; refaire(); }); }); y.appendChild(f);
+      y.appendChild(change(L, function(){ s.mois.fait = "change"; refaire(); })); }
+
+    /* après la dernière date : ce qui a été fait, et la suite */
+    function bilan(y){ var b = s.bilan || {}; titre(y, "La saison est passée", "on prépare la prochaine ?");
+      y.appendChild(h("dl", {c:"bi"}, [[b.dates, "dates annoncées"], [b.visuels, "visuels livrés"], [b.changes, b.changes > 1 ? "changements suivis" : "changement suivi"]].map(function(q){ return h("div", null, h("dt", null, q[1]), h("dd", null, String(q[0]))); })));
+      y.appendChild(h("p", null, "Votre identité et vos gabarits sont gardés. Pour la saison " + (b.suivante || "prochaine") + ", il suffit de votre nouvelle programmation : le devis et le déroulé arrivent ici."));
+      var f = h("div", {c:"pj-fi"}, h("label", null, fichier("Votre programmation", 1, function(L){ L.forEach(function(x0){ if(api) alleger(x0).then(function(x){ return api({action:"joindre", suite:1, nom:x.nom, contenu:x.contenu}); }).catch(function(){}); }); f.querySelector("b").textContent = "C'est reçu, merci"; f.querySelector("small").textContent = "La proposition arrive ici, et un mail vous prévient."; }, "image/*,.pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.csv"), h("span", null, h("b", null, "Déposer la nouvelle programmation"), h("small", null, "Même provisoire, même sur un tableur")))); y.appendChild(f);
+      y.appendChild(h("a", {c:"pj-t", href:CAL, target:"_blank", rel:"noopener"}, "Plutôt en parler : choisir un créneau")); }
+
     /* relire : le visuel d'abord, à balayer ; la réponse reste sous le pouce, en bas de l'écran ; un accord se confirme avant de partir */
     function relecture(y){
       var IM = der.imgs && der.imgs.length ? der.imgs : der.img ? [der.img] : [], NO = der.noms || [], N = IM.length, web = /^(site|pret|outil)$/.test(D.proc), nomI = function(n){ return NO[n] || (N > 1 ? "Page " + (n + 1) : der.t); }, PT = [], clef = "pj-v-" + der.id, etat = "lire", k = -1, livret = /^(brochure|bat)$/.test(der.etape) && N > 7 && N % 4 === 0;
@@ -308,7 +448,7 @@
       passer(PT.length ? "corriger" : "lire"); if(pt && PT.length) pt.peindre();
     }
     /* ce que son accord déclenche, dit avant et après */
-    function apresAccord(e){ var q = commande(dv); return D.proc === "saison" ? e === "direction" ? q.br ? "La brochure complète se prépare ensuite, sur cette base." : "Les visuels de chaque date se préparent ensuite, sur cette base." : e === "brochure" ? "Le bon à tirer se prépare ensuite : le fichier exact pour l'imprimeur." : e === "bat" ? "Votre accord lance l'impression. Après, une correction se paie chez l'imprimeur." : "La suite se prépare." : D.proc === "site" || D.proc === "pret" ? "Votre site est ensuite mis en ligne à votre adresse." : D.proc === "outil" ? e === "essai" ? "L'outil complet se construit ensuite, sur cette base." : "Votre outil est ensuite mis en service." : "La suite se prépare, et un mail vous prévient."; }
+    function apresAccord(e){ var q = commande(dv); return D.proc === "saison" ? e === "direction" ? q.br ? "La brochure complète se prépare ensuite, sur cette base." : "Les autres dates se préparent ensuite, sur cette base." : e === "brochure" ? "Le bon à tirer se prépare ensuite : le fichier exact pour l'imprimeur." : e === "bat" ? "Votre accord lance l'impression. Après, une correction se paie chez l'imprimeur." : "La suite se prépare." : D.proc === "site" || D.proc === "pret" ? "Votre site est ensuite mis en ligne à votre adresse." : D.proc === "outil" ? e === "essai" ? "L'outil complet se construit ensuite, sur cette base." : "Votre outil est ensuite mis en service." : "La suite se prépare, et un mail vous prévient."; }
     /* la conversation : il écrit ici ou répond à un mail, tout se retrouve dans le même fil */
     function question(){
       var L = D.fil || [], moiE = F ? "Fill" : "Ewen", x = feuille((ferme ? "pj-2e" : "") + " pj-cv"), der = L[L.length - 1], ul = h("ol", {c:"pj-fil"}), tete = h("div"), bas = h("p", {c:"pj-m"}), J = [], tout = L.length <= 5; x.id = "message"; var rl = racine.querySelector(".pj-rl"); if(rl) racine.insertBefore(x, rl.nextSibling); /* pendant une relecture, la conversation est juste dessous */ x.appendChild(tete); x.appendChild(ul);
