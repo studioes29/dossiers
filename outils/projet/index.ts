@@ -351,7 +351,9 @@ async function page(req: Request, b: any) {
   const jeton = String(b.jeton ?? "");
   if (!/^[A-Za-z0-9]{20,40}$/.test(jeton)) return json({ erreur: "Lien incomplet : utilisez le lien reçu par e-mail." }, 400);
   const { data: p } = await sb.from("projet").select("*").eq("jeton", jeton).maybeSingle();
-  if (!p && b.action === "relais") { const { data: q } = await sb.from("projet").select("*").eq("suivi->>passation", jeton).maybeSingle(); if (q?.proc === "relais" && q.statut !== "perdu") return json(await relaisVu(q, true)); }
+  if (!p && b.action === "relais") { const { data: q } = await sb.from("projet").select("*").eq("suivi->>passation", jeton).maybeSingle(); if (q?.proc === "relais" && q.statut !== "perdu") {
+      const { data: o } = await sb.from("organisation").select("efface_le").eq("id", q.champs?.organisation ?? "00000000-0000-0000-0000-000000000000").maybeSingle(); if (o?.efface_le) return json({ erreur: "Ce dossier est resté en ligne trois mois après la fin du relais, puis il a été effacé. Écrivez à contact@studioes.fr." }, 404);
+      return json(await relaisVu(q, true)); } }
   if (!p || p.statut === "perdu") return json({ erreur: "Ce projet n'est plus en ligne. Écrivez à contact@studioes.fr." }, 404);
   if (b.action === "entrer") return await entrer(p);
   if (/^relais/.test(String(b.action ?? ""))) return await relaisAgir(p, b, req);

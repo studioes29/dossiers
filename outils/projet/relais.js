@@ -50,7 +50,9 @@ export function vueRelais(p, V, { signes = {}, passation = false, faits = new Se
   const A = new Map((V.acces ?? []).map((a) => [a.canal, a])), acces = CANAUX.filter(([c, , pr]) => A.has(c) ? A.get(c).statut !== "sans_objet" : !pr || pr === (pub ? 1 : 2)).map(([c, nom]) => { const a = A.get(c); return { canal: c, nom: c === "appli" && !pub ? "Application" : nom, ok: a && a.statut !== "a_donner" ? a.le : null, qui: a?.note || "" }; });
   const R = { nom: p.structure, public: pub, moment, auj, debut: V.debut, fin: V.fin, prevue: V.prevue, prix: V.prix, fins: moment === "cours" || moment === "fin" ? V.fins : [], pieces, acces, visio: rdv?.le && !commence ? { le: rdv.le, lien: rdv.visio || null } : null, rdv: `https://cal.com/studioes/30min?name=${encodeURIComponent(p.contact ?? "")}&email=${encodeURIComponent(p.email ?? "")}`,
     contact: p.contact, rendus: faits.has("livraison"), point: moment === "cours" || moment === "fin" ? pointRelais(p, V, acces) : null };
-  if (moment === "termine") R.passation = passationDe(p, V, pieces, acces, passation);
+  if (moment === "termine") { R.passation = passationDe(p, V, pieces, acces, passation);
+    // trois mois après la fin, tout s'efface : le dernier jour en ligne est la veille (espace_echeance en base)
+    if (V.fin) { const [a, m, d] = V.fin.split("-").map(Number); R.ferme = new Date(Date.UTC(a, m + 2, Math.min(d, new Date(Date.UTC(a, m + 3, 0)).getUTCDate()) - 1)).toISOString().slice(0, 10); } }
   // avant le premier jour : le brief à remplir, ou ce qu'il en a dit
   if (moment === "avant") { const B = p.suivi?.brief_relais; R.tot = V.tot; R.jours = V.jours ?? []; R.dsigne = p.suivi?.debut_signe ?? null; R.brief = B ? { moi: B.moi, qui: B.qui, tel: B.tel, hab: B.hab, n: pieces.length } : null; R.fichiers = joints; }
   if (!passation) { R.jeton = p.jeton; R.bon = /^https:\/\/dossiers\.studioes\.fr\//.test(p.suivi?.bon ?? "") ? p.suivi.bon : null; R.lecture = p.suivi?.passation ?? null; R.factures = pub ? [] : (V.factures ?? []).map((f) => ({ id: f.id, num: f.num, montant: f.montant, payee: !!f.payee_le, avant: f.echeance })); } else R.lecteur = true;
