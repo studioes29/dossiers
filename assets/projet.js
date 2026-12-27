@@ -13,7 +13,7 @@
     outil:[["Commande","accord"],["Contexte","cadrage"],["Écran d'essai","essai_ok"],["Version complète","version_ok"],["En service","livraison"]],
     audit:[["Commande","accord"],["Questions","cadrage"],["Sur place","visite"],["Fiches","livraison"],["Restitution","restitution"]],
     fill:[["Accord","accord"],["Première demande","premiere"],["Première livraison","livraison"]],
-    relais:[["Accord","accord"],["Vos réponses","cadrage"],["Relais en cours","version_ok"],["Passation","livraison"]],
+    relais:[["Accord","accord"],["La visio","rdv"],["Relais en cours","prise"],["Passation","livraison"]],
     unite:[["Accord","accord"],["Éléments","cadrage"],["À relire","version_ok"],["Fichiers","livraison"]],
     message:[["Accord","accord"],["Cadrage","cadrage"],["Version","version_ok"],["Livraison","livraison"]]
   };
