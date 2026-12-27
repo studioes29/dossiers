@@ -6,6 +6,7 @@
 <source> (hors du dépôt) contient :
   lieu.json     lieu, court, salle, nom_mention, dates [{id, j, n, m, h, nom, g, c}], ouverture [3 id], pile [3 id],
                 valide (id de l'affiche du bon à tirer), bat (« le 12 janvier »), correction {x, y, l, t, tx, ty, c facultatif : encre, blanche sur fond rouge} (repère 900 x 1273),
+                client {type (public ou prive), nom, siret, adresse, contact, fonction, email} : qui reçoit et qui règle, pour préremplir le devis,
                 tampon [gauche %, haut %] (jamais sur un visage), expire, depart, combien, intro, mention (facultatifs)
   pieces/       <id>-affiche|post|story|banniere|ecran.png par date, gabarit.png, avant.png, brochure.png
 """
@@ -43,7 +44,7 @@ def main():
     if len(set(L['ouverture'])) < 3: err.append('Trois affiches différentes à l’ouverture')
     if err: sys.exit('À corriger :\n- ' + '\n- '.join(err))
     n = len(D); nb = NB[n].lower()
-    o = {k: L[k] for k in ('lieu', 'court', 'salle', 'ouverture', 'pile', 'bat', 'correction', 'depart', 'tampon') if k in L}
+    o = {k: L[k] for k in ('lieu', 'court', 'salle', 'ouverture', 'pile', 'bat', 'correction', 'depart', 'tampon', 'client') if k in L}
     o['dates'] = [{k: d[k] for k in ('id', 'j', 'n', 'm', 'h', 'nom', 'g', 'c')} for d in D]
     o['combien'] = L.get('combien') or '%s, de janvier à juin 2027' % NB[n]
     o['intro'] = L.get('intro') or 'Voici ce que donneraient %s de vos dates, à partir de votre identité actuelle. Choisissez un spectacle, ses supports se posent sur la table.' % nb

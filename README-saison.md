@@ -1,4 +1,4 @@
-# Dossier de saison (modèle validé le 23 décembre 2026)
+# Dossier de saison (modèle validé le 23 décembre 2026, déroulé, prix et devis validés le 27 décembre 2026)
 
 Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exemple-saison/`.
 
@@ -12,6 +12,17 @@ Remplace `_modele-saison/` pour tout nouveau dossier. Exemple en clair : `exempl
 - Cinq pièces par date : affiche A3, publication 4:5, story 9:16, bannière 3:1, visuel d'écran 16:9. Plus le gabarit vide, l'affiche avec une erreur à corriger et la couverture de la saison suivante.
 - Aucun texte ni tampon sur un visage. Photos : droits réservés, préparées pour le dossier et non diffusées.
 - Les introductions se lisent sous leur titre.
+
+## Du dossier à la commande (validé par Ewen le 27 décembre 2026)
+Le destinataire peut tout lancer depuis son dossier, sans attendre Ewen : ses dates, son devis, sa signature. L'appel reste proposé à côté.
+- **Savoir qui règle AVANT d'envoyer.** `lieu.json`, champ `client` : `{"type":"public" ou "prive", "nom":"Ville de…", "siret":"14 chiffres", "adresse":"…", "contact":"Prénom Nom", "fonction":"…", "email":"…"}`. Payeur : mentions légales, contrat ou délibération (régie municipale : la commune ; association : l'association ; établissement public : lui-même). SIRET vérifié sur l'annuaire des entreprises, siège du payeur. Un champ introuvable reste vide, jamais deviné : la page le demande. Public : facture après livraison sur Chorus Pro. Privé : acompte de 30 %.
+- **`contact` et `email`** sont ceux de la carte Hors-champ. Le mail du devis y part.
+- **Garder les visuels.** La salle peut garder ceux du dossier (choix coché d'office) : pas de première date à valider, le bon à tirer suit le brief. Donc chaque visuel du dossier doit pouvoir être imprimé tel quel : textes, horaires et tarifs justes, composition finie, aucune partie bouche-trou. Conserver la source (dessin et photos en grand) : le bon à tirer la reprend.
+- **Correction montrée** (`correction`) : une vraie information, lisible de près, car la vignette « Vous dites ce qui change » zoome dessus. La placer à plus de 150 points des bords gauche et droit de l'affiche.
+- **Trois affiches de `pile` et trois de `ouverture`**, différentes si possible : elles illustrent « Nous faisons les autres » et le prix.
+- **Un seul prix en vue** : 1 490 € pour dix dates. La saison suivante vient dessous, avec son calcul (brochure 1 490 €, dix dates 1 490 €). Ne jamais écrire « 2 980 € » sans ce détail, ni dans le message.
+- Aucun mot de métier sans son explication : on dit « Nous dessinons la première », pas « le gabarit ».
+- Contrôle avant la carte : ouvrir le dossier sur téléphone, aller jusqu'à « C'est bien vous ? », vérifier le nom, le mail et le payeur. Ne pas ouvrir le devis : il créerait une vraie fiche.
 
 ## Dossier d'audit (modèle validé le 23 décembre 2026)
 Page `_modele-audit3/`, styles `saison3.css` puis `audit3.css`, script `audit3.js`. Assemblage : `python3 outils/audit.py <slug> <source> --cle K`.

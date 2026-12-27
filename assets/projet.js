@@ -20,7 +20,7 @@
   /* une saison sans brochure, ou sans déclinaisons : seules les étapes commandées s'affichent */
   function commande(dv){ var t = ((dv && dv.lignes) || []).map(function(x){ return x.l; }).join("\n"), de = /d[ée]clinaison|[ée]v[ée]nement/i.test(t); return {de:de, br:!t || /brochure|cahier/i.test(t) || !de}; }
   function enDates(D){ var dv = D.devis || {}; return D.proc === "saison" && (dv.lignes || []).length > 0 && !commande(dv).br; }
-  function jalons(D){ if(enDates(D)) return JALONS.dates; var L = JALONS[D.proc] || JALONS.message, q = D.proc === "saison" && ((D.devis || {}).lignes || []).length ? commande(D.devis) : null; return !q ? L : L.filter(function(x){ return q.br || !/^(brochure|bat)_ok$/.test(x[1]); }).map(function(x){ return x[1] === "livraison" && !q.de ? ["Fichiers", "livraison"] : x; }); }
+  function jalons(D){ if(enDates(D)) return D.suivi && D.suivi.garde ? JALONS.dates.filter(function(x){ return x[1] !== "direction_ok"; }) : JALONS.dates; var L = JALONS[D.proc] || JALONS.message, q = D.proc === "saison" && ((D.devis || {}).lignes || []).length ? commande(D.devis) : null; return !q ? L : L.filter(function(x){ return q.br || !/^(brochure|bat)_ok$/.test(x[1]); }).map(function(x){ return x[1] === "livraison" && !q.de ? ["Fichiers", "livraison"] : x; }); }
   function mo(o){ return o ? (o < 1e6 ? Math.max(1, Math.round(o / 1e3)) + " Ko" : String(Math.round(o / 1e5) / 10).replace(".", ",") + " Mo") : ""; }
   /* le cadrage : cinq questions au plus, tout est facultatif sauf ce qui bloque */
   var QUESTIONS = {
@@ -79,15 +79,17 @@
       var x = feuille("pj-1"); haut(x, DT ? D.structure || "" : dv.num ? "N° " + dv.num : ""); if(DT){ eventail(x, s.apercu); titre(x, maj(String(D.objet).replace(/^votre |^vos /, "Vos ")), etapeP("livraison").d ? "prêtes " + (D.depart ? "dès le " : "le ") + dj(etapeP("livraison").d, {day:"numeric", month:"long"}) : null, "h1"); } else titre(x, F ? "Votre proposition" : "Votre devis", "pour " + D.objet, "h1");
       x.appendChild(h("p", {c:"pj-g"}, eur(dv.total || dv.mensuel), !dv.total && dv.mensuel ? h("small", null, "par mois") : null)); var x1 = x; if(DT){ x = h("details", {c:"pj-d dd"}, h("summary", null, "Le détail du devis")); x1.appendChild(x); } lignes(x);
       x.appendChild(h("p", {c:"pj-m"}, "Préparé" + (dv.date ? " le " + jour(dv.date, 1) : "") + " pour " + (D.structure || D.contact || "vous") + ". " + (dv.jusquau ? "Valable jusqu'au " + jour(dv.jusquau) + ". " : "Valable 30 jours. ") + "TVA non applicable, " + (String(dv.date || "") >= "2027-01-01" ? "art. L. 233-3 du CIBS" : "art. 293 B du CGI") + ". Ewen Soupault, entrepreneur individuel, SIRET 834 922 486 00016."));
-      if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, "Enregistrer en PDF"));
+      if(api && F) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, "Enregistrer en PDF"));
+      if(api && !F) gestes(x1);
 
       if(DT){ var zf = feuille("pj-2e"); titre(zf, "Le calendrier", D.depart ? "si vous signez avant le " + jour(D.depart) : null); frise(zf); }
-      var y = feuille("pj-n"); titre(y, "Votre accord", DT ? null : pub ? "signature ou bon de commande" : "une page, rien à imprimer");
+      var y = feuille("pj-n"); y.id = "pj-accord"; titre(y, "Votre accord", DT ? null : pub ? "en ligne ou sur papier" : "en ligne ou sur papier");
       var plein = DT && D.contact && (!pub || String(D.siret || "").replace(/\D/g, "").length === 14) && (pub || D.adresse), co = null;
-      var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div");
+      var f = h("form", {novalidate:true}), mode = pub ? "signature" : "carte", fois = 0, note = h("p", {c:"pj-m"}), ac = D.acompte, zone = h("div"), papier = false;
       if(F && !pub && D.proc === "fill"){ y.appendChild(h("p", null, "Votre espace s'ouvre en trois étapes, vos coordonnées y sont déjà. Vous réglez ensuite le premier mois, par carte ou par virement, et vos unités arrivent.")); y.appendChild(h("p", {c:"pj-m"}, "Le premier mois est sans engagement. Si vous continuez, six mois au total, puis un mois de préavis.")); y.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/espace/entrer/#ouvrir" + (D.jeton ? "?p=" + D.jeton : "")}, h("span", null, "Ouvrir mon espace"), fl())); }
       else {
-        if(pub) f.appendChild(choix("mode", [["signature","Signer en ligne","Votre nom vaut signature"],["bon",DT ? "Bon de commande" : "Déposer un bon de commande","PDF ou image"]], mode, function(v){ mode = v; dessiner(); }));
+        if(pub) f.appendChild(choix("mode", [["signature","Signer en ligne","Votre nom vaut signature"],["bon","Déposer un document","Devis signé ou bon de commande"]], mode, function(v){ mode = v; dessiner(); }));
+        else if(!F && !part) f.appendChild(choix("sig", [["ligne","Signer en ligne","Votre nom vaut signature"],["papier","Déposer le devis signé","PDF ou photo"]], "ligne", function(v){ papier = v === "papier"; dessiner(); }));
         f.appendChild(champ("nom", "Votre nom", "Prénom et nom", D.contact !== D.structure ? D.contact : "", {auto:"name"}));
         if(pub || F || D.proc === "saison" || D.proc === "audit") f.appendChild(champ("fonction", "Votre fonction", pub ? "Le maire, par délégation…" : "Direction, programmation…", D.fonction, {auto:"organization-title"}));
         if(pub){ f.appendChild(champ("siret", "SIRET", "14 chiffres", D.siret, {mode:"numeric"})); f.appendChild(h("div", {c:"pj-2"}, champ("code_service", "Code service", "S'il y en a un"), champ("engagement", "N° d'engagement", "S'il est connu"))); }
@@ -100,12 +102,12 @@
           f.appendChild(h("p", {c:"pj-q"}, "Votre règlement")); f.appendChild(choix("reg", L, "carte", function(v){ fois = v === "f6" ? 6 : v === "f12" ? 12 : 0; mode = v === "virement" ? "virement" : "carte"; dessiner(); }));
           if(dv.mensuel && !F) f.appendChild(note); }
         f.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); f.appendChild(h("button", {c:"pj-b", type:"submit"}, h("span", null, DT ? "Continuer" : "Vérifier ma commande"), fl()));
-        f.addEventListener("submit", function(ev){ ev.preventDefault(); if(!api) return; var v = lire(), q = !v.nom || v.nom.trim().length < 3 ? ["nom", "Indiquez votre prénom et votre nom : ils valent signature."] : !pub && !v.adresse.trim() ? ["adresse", "Indiquez l'adresse de facturation."] : pub && v.siret.replace(/\D/g, "").length !== 14 ? ["siret", "Le SIRET compte 14 chiffres."] : mode === "bon" && !(f.elements.fichier && f.elements.fichier.files[0]) ? ["fichier", "Ajoutez votre bon de commande, ou signez en ligne."] : null;
+        f.addEventListener("submit", function(ev){ ev.preventDefault(); if(!api) return; var v = lire(), q = !v.nom || v.nom.trim().length < 3 ? ["nom", "Indiquez votre prénom et votre nom : ils valent signature."] : !pub && !v.adresse.trim() ? ["adresse", "Indiquez l'adresse de facturation."] : pub && v.siret.replace(/\D/g, "").length !== 14 ? ["siret", "Le SIRET compte 14 chiffres."] : (mode === "bon" || papier) && !(f.elements.fichier && f.elements.fichier.files[0]) ? ["fichier", "Ajoutez le document, ou signez en ligne."] : null;
           if(q && co) co.open = true; if(q) return erreur(f, {champ:q[0], erreur:q[1]}); [].forEach.call(f.querySelectorAll(".pj-er"), function(z){ z.hidden = true; }); verifier(v); });
         dessiner(); y.appendChild(f);
       }
       function lire(){ var v = {}; ["nom","fonction","adresse","siret","code_service","engagement"].forEach(function(k){ if(f.elements[k]) v[k] = f.elements[k].value; }); v.action = "accepter"; v.mode = mode; v.fois = fois; return v; }
-      function dessiner(){ zone.textContent = ""; note.textContent = typo(fois ? "Chaque mensualité comprend le suivi, " + eur(dv.mensuel) + ". Il continue seul après la dernière, avec un mois de préavis pour l'arrêter." : "Le suivi, " + eur(dv.mensuel) + " par mois, commence à la mise en ligne" + (mode === "virement" ? " : vous l'activez à ce moment-là, par carte." : ", sur cette même carte.") + " Un mois de préavis pour l'arrêter."); if(mode === "bon") zone.appendChild(h("label", {c:"pj-c"}, h("b", null, "Votre bon de commande"), h("input", {type:"file", name:"fichier", accept:".pdf,image/*"}))); }
+      function dessiner(){ zone.textContent = ""; note.textContent = typo(fois ? "Chaque mensualité comprend le suivi, " + eur(dv.mensuel) + ". Il continue seul après la dernière, avec un mois de préavis pour l'arrêter." : "Le suivi, " + eur(dv.mensuel) + " par mois, commence à la mise en ligne" + (mode === "virement" ? " : vous l'activez à ce moment-là, par carte." : ", sur cette même carte.") + " Un mois de préavis pour l'arrêter."); if(mode === "bon" || papier) zone.appendChild(h("label", {c:"pj-c"}, h("b", null, papier ? "Le devis signé" : "Devis signé ou bon de commande"), h("input", {type:"file", name:"fichier", accept:".pdf,image/*"}))); }
       /* second temps : tout relire, corriger s'il le faut, puis signer (article 1127-2 du code civil) */
       function verifier(v){
         var m = fois ? Math.floor(dv.total * 100 / fois) / 100 + Number(dv.mensuel || 0) : ac, moisF = F && !dv.total, w = h("form", {novalidate:true, c:"pj-ve"}), bt = h("button", {c:"pj-b", type:"submit"}, h("span", null, part ? "Commander avec obligation de paiement" : pub || mode === "virement" ? "Signer et commander" : "Signer et régler " + eur(m)), fl());
@@ -119,7 +121,7 @@
         w.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); w.appendChild(bt);
         w.appendChild(h("p", {c:"pj-m"}, "Signer en ligne vaut signature du devis. Vous le recevez signé, par mail."));
         w.appendChild(h("button", {c:"pj-t", type:"button", onclick:function(){ retour(); }}, "Modifier"));
-        function retour(r){ y.textContent = ""; titre(y, "Votre accord", pub ? "signature ou bon de commande" : "une page, rien à imprimer"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
+        function retour(r){ y.textContent = ""; titre(y, "Votre accord", "en ligne ou sur papier"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
         w.addEventListener("submit", function(ev){ ev.preventDefault(); if(!w.elements.cgv.checked) return erreur(w, {erreur:"Cochez la case pour accepter le devis et les conditions générales.", champ:"cgv"}); v.cgv = true; if(part) v.anticipe = w.elements.anticipe.checked;
           var go = function(){ if(!api) return; bt.disabled = true; bt.classList.add("att"); var rate = function(r){ bt.disabled = false; bt.classList.remove("att"); if(r && r.champ && f.elements[r.champ]) retour(r); else erreur(w, r || {}); };
             api(v).then(function(r){ if(r.erreur) return rate(r); if(r.url) return void (location.href = r.url); r.signe = 1; rendre(racine, r, api); scrollTo(0, 0); }, function(){ rate(); }); }, fi = f.elements.fichier && f.elements.fichier.files[0];
@@ -159,8 +161,25 @@
       y.appendChild(h("p", {c:"pj-m"}, "Vous pouvez aussi fermer cette page : le lien reçu par mail y ramène."));
     }
     /* le devis en PDF : fabriqué par le serveur, le même partout */
+    /* tout se fait d'ici : signer, transmettre à qui décide, garder le PDF, poser une question */
+    function gestes(x){
+      var nous = String(D.objet || "").replace(/^vos /, "nos ").replace(/^votre /, "notre "), u = location.href.split("?")[0], obj = "Devis Studio ES pour " + nous,
+        m = "Bonjour,\n\nVoici le devis de Studio ES pour " + nous + " : " + eur(dv.total) + (dv.jusquau ? ", valable jusqu'au " + jour(dv.jusquau) : "") + ".\n\nIl se lit ici" + (DT ? ", avec son calendrier" : "") + " :\n" + u + "\n\nIl se signe depuis la même page" + (pub ? ", en ligne ou par bon de commande." : ".") + "\n\n" + (D.contact || ""),
+        z = h("div", {c:"pj-tm"}), L = h("p", {c:"pj-tl", hidden:true}),
+        t = function(d, nom, f){ return h("button", {type:"button", onclick:f}, svg("0 0 24 24", d, "pj-i"), h("span", null, nom)); };
+      function vers(e){ if(e) e.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block:"start"}); }
+      function liens(){ if(!L.hidden) return; L.hidden = false; var c = h("button", {c:"pj-t", type:"button"}, "Copier le message");
+        c.addEventListener("click", function(){ (navigator.clipboard ? navigator.clipboard.writeText(m) : Promise.reject()).then(function(){ c.textContent = "Message copié"; }, function(){ c.textContent = "Copie refusée par le navigateur"; }); setTimeout(function(){ c.textContent = "Copier le message"; }, 2600); });
+        L.appendChild(h("a", {c:"pj-t", href:"mailto:?subject=" + encodeURIComponent(obj) + "&body=" + encodeURIComponent(m)}, "Écrire le mail")); L.appendChild(c); }
+      z.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ vers(racine.querySelector("#pj-accord")); }}, h("span", null, "Signer et lancer"), fl()));
+      z.appendChild(h("div", {c:"pj-g3"},
+        t('<path d="M4 12l16-8-6 16-3-7z"/>', "Transmettre", function(){ if(navigator.share && matchMedia("(pointer:coarse)").matches) return void navigator.share({title:obj, text:m}).catch(function(e){ if(!e || e.name !== "AbortError") liens(); }); liens(); }),
+        t('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', "PDF", telecharger),
+        t('<path d="M4 5h16v11H10l-4 4v-4H4z"/>', "Écrire", function(){ var q = racine.querySelector("#pj-msg"); if(q){ vers(q.closest("section") || q); setTimeout(function(){ q.focus({preventScroll:true}); }, 450); } })));
+      z.appendChild(L); x.appendChild(z); }
+
     function telecharger(ev){ donner(ev, {action:"pdf"}); }
-    function donner(ev, demande){ var bt = ev.currentTarget, t = bt.textContent; if(bt.disabled) return; bt.disabled = true; bt.textContent = "Un instant…"; var fin = function(m){ bt.textContent = m || t; bt.disabled = false; };
+    function donner(ev, demande){ var bt = ev.currentTarget, dis = bt.disabled; bt = bt.querySelector("svg + span") || bt; bt.disabled = dis; var t = bt.textContent; if(bt.disabled) return; bt.disabled = true; bt.textContent = "Un instant…"; var fin = function(m){ bt.textContent = m || t; bt.disabled = false; };
       api(demande).then(function(r){ if(!r.contenu) return fin("Le PDF n'est pas passé. Réessayer"); var c = atob(r.contenu), o = new Uint8Array(c.length), n = 0; for(; n < c.length; n++) o[n] = c.charCodeAt(n);
         var u = URL.createObjectURL(new Blob([o], {type:"application/pdf"})), l = h("a", {href:u, download:r.nom}); document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); fin(); }, function(){ fin("Le PDF n'est pas passé. Réessayer"); }); }
 
@@ -298,7 +317,7 @@
       g.addEventListener("click", function(e){ if(e.target === g) g.close(); }); g.addEventListener("close", function(){ g.remove(); if(g.apres) g.apres(g.ok); }); racine.appendChild(g); if(g.showModal) g.showModal(); g.querySelector(".fd-x").blur(); return g; }
 
     /* la frise : cinq repères, le jour en grand ; on touche pour savoir ce qui s'y passe */
-    function frise(z){ var N = {cadrage:"Votre brief", direction:"Première date", direction_ok:"Votre accord", bat:"Bon à tirer", livraison:"Vos fichiers"}, L = (D.plan || []).filter(function(q){ return N[q.k]; }), c = -1, ol = h("ol", {c:"fr"}), p = h("p", {c:"fr-t", hidden:true, role:"status"}), sel = -1;
+    function frise(z){ var N = {cadrage:"Votre brief", direction:"Première date", direction_ok:"Votre accord", bat:"Bon à tirer", livraison:"Vos fichiers"}, L = (D.plan || []).filter(function(q){ return N[q.k]; }), c = -1, ol = h("ol", {c:"fr", style:"grid-template-columns:repeat(" + L.length + ",minmax(0,1fr))"}), p = h("p", {c:"fr-t", hidden:true, role:"status"}), sel = -1;
       L.forEach(function(q, n){ if(q.k === "bat" ? E.bat_ok : E[q.k]) c = n; });
       L.forEach(function(q, n){ var fait = n <= c, b = h("button", {type:"button", "aria-label":N[q.k] + (fait ? ", fait" : q.d ? ", " + jourM(q.d) : "")}, h("b", null, fait ? ok() : q.d ? numJ(q.d) : "5"), h("small", null, fait ? "" : q.d ? dj(q.d, {month:"short"}) : "min"), h("i"), h("span", null, N[q.k]));
         b.addEventListener("click", function(){ var o = sel === n; sel = o ? -1 : n; p.hidden = o; p.textContent = typo(q.x); [].forEach.call(ol.children, function(l, k){ l.firstChild.setAttribute("aria-expanded", String(k === sel)); }); }); b.setAttribute("aria-expanded", "false");
@@ -321,6 +340,7 @@
       if(!E.cadrage) brief(x, dire);
       else if(relire) bonATirer(dire, A, K);
       else if(li){ if(s.suite && s.suite <= auj){ dire("La saison " + (s.suivante || "prochaine"), s.suite_recu ? "votre programme est bien arrivé" : "on la prépare ?"); grille(A, s.suite_recu ? "mot" : "suite", auj); } else { dire("Tout est prêt", "touchez une date"); grille(A, K.fichiers.length || K.zip ? "kit" : "mot", auj, K); } }
+      else if(s.garde){ var eb = etapeP("bat"); if(E.bat_ok) dire("C'est signé", "vos fichiers s'ouvrent ici"); else if(der && der.reponse === "corriger") dire("C'est noté", "la nouvelle version arrive ici"); else dire("On s'en occupe", "vos visuels arrivent " + (eb.d ? jourM(eb.d) : "bientôt")); frise(x); grille(A, M.length ? "photos" : "mot"); }
       else { var ok1 = E.direction_ok, co = der && der.reponse === "corriger", et = etapeP(ok1 ? "bat" : "direction"); if(E.bat_ok) dire("C'est signé", "vos fichiers s'ouvrent ici"); else if(co) dire("C'est noté", "la nouvelle version arrive ici"); else dire(ok1 ? "C'est validé" : "On s'en occupe", (ok1 ? "les autres dates arrivent " : "votre première date arrive ") + (et.d ? jourM(et.d) : "bientôt")); frise(x); grille(A, M.length ? "photos" : "mot"); }
       pieces(); }
 

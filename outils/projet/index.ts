@@ -71,7 +71,7 @@ const planOk = async (p: P) => !!p.essai || !!(await sb.from("projet_modele").se
 const auJour = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const datesVue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, { data } = await sb.from("hc_piece").select("id, livrable").eq("projet_id", p.id).eq("genre", "jointe").like("livrable", "photo-%").order("cree"), ph = new Map((data ?? []).map((x: any) => [x.livrable, `${Deno.env.get("SUPABASE_URL")}/functions/v1/projet?i=${x.id}&p=1`]));
   const avec = (L: any[]) => L.map((q: any) => ({ ...q, photo: ph.get("photo-" + q.id) ?? q.photo ?? null })), ouvert = !f.has("cadrage");
-  return { dates: avec(s.dates ?? []), ...(ouvert ? { programme: avec(s.programme ?? []), identite: s.identite ?? null, brief: s.brief ?? null, apercu: s.apercu ?? null } : {}), suite: s.suite ?? null, suivante: s.suivante ?? null, suite_recu: s.suite_recu ?? null }; };
+  return { dates: avec(s.dates ?? []), ...(ouvert ? { programme: avec(s.programme ?? []), identite: s.identite ?? null, brief: s.brief ?? null, apercu: s.apercu ?? null } : {}), suite: s.suite ?? null, suivante: s.suivante ?? null, suite_recu: s.suite_recu ?? null, garde: !!s.garde }; };
 const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}]); return { fil: FIL, ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, domaine: p.proc === "pret" ? p.champs?.domaine || null : null, site: p.proc === "pret" && p.champs?.site ? `https://studioes.fr/votre-site/?${p.champs.site}` : null, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers|programmation)/.test(x as string)),
@@ -178,6 +178,48 @@ async function prelevement(b: any) {
   await noter(p, "facture_mois", "auto", `Prélèvement de ${eur(M)} reçu, facture ${f.num} envoyée.`); return { ok: true, num: f.num };
 }
 
+/* « Voir mon devis », depuis un dossier de saison (assets/lancer.js) : le dossier est relu et déchiffré ici avec la clé du lien, le calcul
+   est refait ici. La fiche s'ouvre avec ses dates et son devis déjà émis, la prospection de cette adresse s'arrête, Ewen est prévenu. */
+const MOISD: Record<string, number> = { "janv.": 1, "févr.": 2, mars: 3, "avr.": 4, mai: 5, juin: 6, "juil.": 7, "août": 8, "sept.": 9, "oct.": 10, "nov.": 11, "déc.": 12 };
+const deB64 = (t: string) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function lireDossier(slug: string, cle: string) {
+  const r = await fetch(`${ORIGINE}/${slug}/data.json`, { cache: "no-store" }); if (!r.ok) return null; const j = await r.json(); if (!j.enc) return { ...j, clair: true };
+  try { const k = await crypto.subtle.importKey("raw", deB64(cle), "AES-GCM", false, ["decrypt"]); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64(j.iv) }, k, deB64(j.ct)))); } catch { return null; }
+}
+async function depuisDossier(b: any) {
+  const slug = String(b.dossier ?? ""), non = (erreur: string, s = 400) => json({ erreur }, s), entier = (v: unknown, a: number, z: number) => Math.min(z, Math.max(a, Math.round(Number(v)) || 0));
+  if (!/^[a-z0-9][a-z0-9-]{2,80}$/.test(slug)) return non("Ce dossier n'est plus en ligne. Écrivez à contact@studioes.fr.", 404);
+  const structure = net(b.structure, 120), contact = net(b.contact, 80), fonction = net(b.fonction, 80), email = net(b.email, 160).toLowerCase(), type = b.type_client === "public" ? "public" : "prive"; let coord: Record<string, unknown> = {};
+  if (structure.length < 2 || contact.length < 3) return non("Il manque votre nom ou celui de votre établissement."); if (!/^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/.test(email)) return non("Vérifiez votre adresse mail : le devis y part aussi.");
+  const { data: deja } = await sb.from("projet").select("id, email, jeton, devis, cree, projet_evenement(cle)").eq("source", "dossier:" + slug).gte("cree", new Date(Date.now() - 30 * 864e5).toISOString()).order("cree", { ascending: false });
+  if ((deja ?? []).filter((x: any) => Date.parse(x.cree) > Date.now() - 864e5).length >= 6) return non("Plusieurs devis viennent d'être ouverts depuis ce dossier. Écrivez à contact@studioes.fr, je vous réponds.", 429);
+  const L = await lireDossier(slug, String(b.cle ?? "")); if (!L || !Array.isArray(L.dates)) return non("Lien incomplet : utilisez le lien reçu par e-mail.", 403);
+  const K = L.client; if (K && structure === net(K.nom, 120) && type === K.type) coord = { siret: String(K.siret ?? "").replace(/\D/g, "") || null, adresse: net(K.adresse, 300) || null };
+  const saison = !!Number(b.saison), voulues = new Set(Array.isArray(b.dates) ? b.dates.map(String).slice(0, 40) : []), choisies = L.dates.filter((q: any) => voulues.has(q.id)), photo = entier(b.photo, 0, 9), cahiers = saison ? entier(b.cahiers, 0, 12) : 0;
+  const n = Math.max(10, saison ? entier(b.nb, 10, 40) : choisies.length + entier(b.plus, 0, 30)), prixDates = 1490 + (n - 10) * 75, NBR = ["", "Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf"];
+  const lignes = [ ...(saison ? [{ l: "Brochure de saison", p: 1490, q: 1 }, ...(cahiers ? [{ l: cahiers > 1 ? `${cahiers} cahiers de quatre pages` : "Cahier de quatre pages", p: 180 * cahiers, q: 1 }] : []), { l: `Déclinaisons, ${n} événements`, p: prixDates, q: 1 }]
+      : [{ l: `Habillage de la saison et déclinaisons pour ${n} événements`, p: prixDates, q: 1, d: `L'habillage\n• Tiré de l'identité de votre brochure\n• Gabarits gardés pour les dates suivantes\nPour chaque date\n• Affiche A3 et publication\n• Story, bannière, visuel d'écran${n > 10 ? `\nLe prix\n• ${eur(1490)} pour l'habillage et dix dates\n• ${NBR[n - 10] || n - 10} date${n > 11 ? "s" : ""} de plus, à ${eur(75)}` : ""}` }]),
+    ...(photo ? [{ l: `Photographie de scène, ${photo > 1 ? photo + " soirées" : "une soirée"}`, p: 350 * photo, q: 1 }] : [])];
+  // ses dates, sa brochure et trois affiches du dossier : le brief est déjà rempli à la signature
+  const auj = auJour(), an = Number(auj.slice(0, 4)), J3 = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const programme = L.clair ? [] : L.dates.map((q: any) => { const m = MOISD[q.m], j = parseInt(String(q.n)); if (!m || !j) return null; const y = [an, an + 1].find((y) => { const d = new Date(Date.UTC(y, m - 1, j)); return J3[d.getUTCDay()] === q.j && d.toISOString().slice(0, 10) >= auj; }); return y ? { id: String(q.id), t: net(q.nom, 120), d: `${y}-${String(m).padStart(2, "0")}-${String(j).padStart(2, "0")}`, h: net(q.h, 20), g: net(q.g, 40), on: saison || voulues.has(q.id) } : null; }).filter(Boolean);
+  const suivi: Record<string, unknown> = { mot: "Voici le devis que vous venez de composer depuis votre dossier de saison. Sur la page, chaque ligne dit ce qu’elle comprend.", ...(!saison && programme.length ? { programme, garde: !!b.garde, dossier: `${slug}/#k=${net(b.cle, 80)}` } : {}) };
+  // même personne, même dossier, rien de signé : son devis est mis à jour, pas doublé
+  const pris = (deja ?? []).find((x: any) => x.email === email && !x.projet_evenement.some((e: any) => e.cle === "accord" || e.cle === "acompte")) as any; let id = pris?.id;
+  const objet = saison ? "votre saison 2027-2028" : `vos ${n === 10 ? "dix" : n} dates`, { data: sq } = await sb.from("sequence_message").select("sequence(fiche, email)").like("corps", `%dossiers.studioes.fr/${slug}/%`).limit(1), S = (sq?.[0] as any)?.sequence;
+  if (id) { await sb.from("projet").update({ structure, contact, fonction, type_client: type, objet, ...coord, devis: { num: pris.devis?.num, ...(await sb.rpc("projet_devis", { l: lignes })).data }, maj: new Date().toISOString() }).eq("id", id); }
+  else { const { data: c, error } = await sb.from("projet").insert({ marque: "studio", proc: "saison", entree: "dossier", structure, contact, fonction, email, type_client: type, objet, ...coord, message: "Devis composé depuis son dossier de saison.", source: "dossier:" + slug, devis: (await sb.rpc("projet_devis", { l: lignes })).data, fiche_hc: S?.fiche ?? null, essai: (await sb.rpc("projet_essai", { e: email })).data === true, suivi: suivi.programme ? { programme: suivi.programme } : {} }).select("id").single(); if (error) throw new Error(error.message); id = c.id; }
+  const { data: p } = await sb.from("projet").select("*").eq("id", id).single();
+  if (!L.clair && !p.suivi?.apercu) { const ranger = async (nom: string, uri: unknown) => { const m = /^data:(image\/(?:webp|png|jpeg));base64,(.+)$/.exec(String(uri ?? "")); if (!m) return null; let h = "\\x"; for (const o of deB64(m[2])) h += o.toString(16).padStart(2, "0"); const { data } = await sb.from("hc_piece").insert({ projet_id: id, genre: "version", nom, mime: m[1], octets: h, livrable: nom }).select("id").single(); return data ? `${Deno.env.get("SUPABASE_URL")}/functions/v1/projet?i=${data.id}` : null; };
+    const pile = (L.pile ?? []).slice(0, 3), A = (await Promise.all(pile.map((k: string, i: number) => ranger(`apercu-${i + 1}`, L.images?.[k + "-affiche"])))).filter(Boolean), br = await ranger("brochure", L.images?.brochure);
+    suivi.apercu = A; suivi.identite = { ...(p.suivi?.identite ?? {}), mot: L.court ?? null, img: br, couleurs: [...new Set(L.dates.map((q: any) => q.c).filter((c: any) => /^#[0-9a-f]{6}$/i.test(c)))].slice(0, 7) }; }
+  await suivre(p, suivi); if (saison && p.suivi.programme) { delete p.suivi.programme; delete p.suivi.garde; await sb.from("projet").update({ suivi: p.suivi }).eq("id", id); }
+  const { data: r } = await sb.rpc("projet_agir", { p: id, action: "devis", d: {} }); if (!r?.ok) throw new Error(r?.raison ?? "devis");
+  await noter(p, "demande", "client", `${pris ? "Devis recomposé" : "Devis demandé"} depuis son dossier : ${saison ? "saison complète" : n + " dates"}${suivi.garde ? ", visuels du dossier gardés" : ""}, ${eur(lignes.reduce((a, x) => a + x.p, 0))}. Il l'a sous les yeux.`);
+  if (!p.essai) for (const e of new Set([email, S?.email].filter(Boolean))) await sb.rpc("sequence_arreter", { p_email: e, p_statut: "repondu", p_raison: "a demandé son devis depuis son dossier" });
+  return json({ lien: `${ORIGINE}/projet/#${p.jeton}` });
+}
+
 async function page(req: Request, b: any) {
   const jeton = String(b.jeton ?? "");
   if (!/^[A-Za-z0-9]{20,40}$/.test(jeton)) return json({ erreur: "Lien incomplet : utilisez le lien reçu par e-mail." }, 400);
@@ -224,14 +266,15 @@ async function page(req: Request, b: any) {
     if (p.type_client === "particulier" && !b.anticipe) return json({ erreur: "Cochez la demande de démarrage avant la fin du délai de rétractation, ou écrivez-nous pour attendre 14 jours.", champ: "anticipe" }, 400);
     if (p.devis?.jusquau && p.devis.jusquau < new Date().toISOString().slice(0, 10)) return json({ erreur: "Ce devis est arrivé à échéance. Écrivez-nous, nous le remettons à jour." }, 409);
     let fichier: any = null;
-    if (b.fichier?.contenu) { const c = String(b.fichier.contenu); if (c.length > 8e6 || !/^[A-Za-z0-9+/=]+$/.test(c) || !/\.(pdf|jpe?g|png)$/i.test(String(b.fichier.nom ?? ""))) return json({ erreur: "Le bon de commande doit être un PDF ou une image de moins de 6 Mo.", champ: "fichier" }, 400); fichier = { name: net(b.fichier.nom, 100), content: c }; }
-    if (mode === "bon" && !fichier) return json({ erreur: "Ajoutez votre bon de commande, ou signez en ligne.", champ: "fichier" }, 400);
+    if (b.fichier?.contenu) { const c = String(b.fichier.contenu); if (c.length > 8e6 || !/^[A-Za-z0-9+/=]+$/.test(c) || !/\.(pdf|jpe?g|png)$/i.test(String(b.fichier.nom ?? ""))) return json({ erreur: "Le document doit être un PDF ou une image de moins de 6 Mo.", champ: "fichier" }, 400); fichier = { name: net(b.fichier.nom, 100), content: c }; }
+    if (mode === "bon" && !fichier) return json({ erreur: "Ajoutez le devis signé ou votre bon de commande, ou signez en ligne.", champ: "fichier" }, 400);
     const fois = !pub && mode === "carte" && ["site", "outil"].includes(p.proc) && p.type_client === "prive" && [6, 12].includes(Number(b.fois)) ? Number(b.fois) : 0;
     const le = new Date().toISOString(), signe = JSON.stringify({ devis: p.devis, objet: objetDe(p), structure: p.structure, client: { nom, fonction, adresse: adresse || p.adresse || null, siret: siret || p.siret || null, email: p.email }, reglement: { mode, fois, premier: pub ? 0 : acompteDe(p) }, conditions: CGV[p.marque] ?? CGV.studio, le });
     const accord = { nom, fonction, mode, fois, le, cgv: CGV[p.marque] ?? CGV.studio, email: p.email, ip: net((req.headers.get("x-forwarded-for") ?? "").split(",")[0], 60) || null, signe, empreinte: await empreinte(signe), ...(b.anticipe ? { anticipe: true } : {}), total: p.devis.total, devis: p.devis.num, agent: net(req.headers.get("user-agent"), 160) };
     const coord = { adresse: adresse || p.adresse, siret: siret || p.siret, code_service: net(b.code_service, 60) || p.code_service, engagement: net(b.engagement, 60) || p.engagement, fonction: fonction || p.fonction, ...(p.contact && p.contact !== p.structure ? {} : { contact: nom }) };
     await sb.from("projet").update(coord).eq("id", p.id); Object.assign(p, coord);
     await annuler(p, "relance%");
+    if (fichier) await envoyerSmtp({ sender: { name: "Studio ES", email: EWEN }, to: [{ email: EWEN }], replyTo: { email: p.email, name: p.structure ?? undefined }, subject: `${p.structure} : ${pub ? "devis signé ou bon de commande" : "devis signé"} reçu, n° ${p.devis.num}`, htmlContent: `<p>Document joint, déposé par ${nom}.</p>`, attachment: [fichier] });
     if (mode === "carte") {
       const st = stripe(), num = p.devis.num, idA = crypto.randomUUID(), retour = `${PAGE}?paye={CHECKOUT_SESSION_ID}${ancre(p)}`, commun = { locale: "fr" as const, client_reference_id: `projet:${p.id}`, customer_email: p.email, metadata: { type: "projet", projet: p.id, devis: num, acompte: idA }, success_url: retour, cancel_url: `${PAGE}${ancre(p)}`, expires_at: Math.floor(Date.now() / 1000) + 3600 * 23 };
       const suivi = Number(p.devis.mensuel ?? 0), total = Number(p.devis.total), mens = fois ? Math.floor(total * 100 / fois) / 100 : 0;
@@ -250,9 +293,8 @@ async function page(req: Request, b: any) {
       } catch (e) { console.error("checkout", e); return json({ erreur: "La page de paiement ne s'ouvre pas pour le moment. Choisissez le virement, ou réessayez." }, 502); }
     }
     await suivre(p, { accord: { ...accord, fichier: fichier?.name ?? null } });
-    if (fichier) await envoyerSmtp({ sender: { name: "Studio ES", email: EWEN }, to: [{ email: EWEN }], replyTo: { email: p.email, name: p.structure ?? undefined }, subject: `${p.structure} : bon de commande reçu, devis ${p.devis.num}`, htmlContent: `<p>Bon de commande joint, déposé par ${nom}.</p>`, attachment: [fichier] });
     const fac = mode === "virement" ? await emettre(p, p.marque === "fill" ? "commande" : "acompte").catch((e) => { console.error("facture", e); return null; }) : null;
-    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu.${fac ? ` Facture ${fac.num} jointe à son mail.` : " Sa facture part dès que ton RIB est saisi."}` : mode === "bon" ? `Bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
+    await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu.${fac ? ` Facture ${fac.num} jointe à son mail.` : " Sa facture part dès que ton RIB est saisi."}` : mode === "bon" ? `Devis signé ou bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
     if (fac) await noter(p, "facture_a", "auto", `Facture ${fac.num} émise, ${eur(fac.montant)}, avec ton RIB.`, {}, false);
     await prevoir(p, mode === "virement" ? "virement" : "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
     return rendre();
@@ -481,6 +523,7 @@ Deno.serve(async (req) => {
       if (b.action === "facturer_fill") return json({ jointes: /^[0-9a-f-]{36}$/.test(String(b.organisation ?? "")) ? await facturerFill(b.organisation, true) : [] });
       return json(b.action === "relever" ? await (await import("./courrier.ts")).relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
     if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
+    if (b.action === "dossier") return await depuisDossier(b);
     return await page(req, b);
   } catch (e) { console.error(e); return json({ erreur: "Le service ne répond pas pour le moment. Réessayez dans un instant." }, 500); }
 });
