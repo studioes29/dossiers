@@ -35,3 +35,11 @@ La source, hors du dépôt, contient `commune.json` : thème, police, tâches ; 
 - Le prix : les cinq services relevés, puis autant de services ajoutés que voulu, nommés ou non.
 - La somme des `mois` doit retomber sur les heures annoncées dans le titre et dans le message.
 
+## Identité de la salle : contrôle avant toute mise en ligne (27 décembre 2026)
+
+- Le **vrai logo** de la salle (ou de la ville quand la salle n'en a pas) figure sur **les cinq formats** (affiche, publication, story, bannière, écran), sur le gabarit et sur la couverture 27/28. Jamais son nom réécrit dans une police à la place du logo.
+- Logo détouré, posé entièrement sur l'aplat (rien à cheval sur la photo), version claire sur fond sombre.
+- Couleurs, caractères et motifs relevés sur leur brochure 26/27, pas seulement sur leur site.
+- Date et titre lisibles sur chaque photo, y compris en story.
+- Regarder toutes les pièces des dix dates en planche avant de pousser.
+- Garder les sources (`g.py`, `lieu.json`, images d'origine) dans un dossier de travail par salle.
