@@ -65,7 +65,7 @@ function passationDe(p, V, pieces, acces, lecteur) {
   if (ouv.length) L.push({ t: "Les accès", s: "Qui a la main, et où", l: ouv.map((a) => [a.nom, a.qui || "Ouvert le " + jour(a.ok)]) });
   if (F.length) L.push({ t: "Les fichiers", s: `${F.reduce((n, x) => n + x.fichiers.length, 0)} fichiers, rangés par date`, f: F.map((x) => ({ t: x.titre, d: x.jour, f: x.fichiers })) });
   if (S.length) L.push({ t: "La suite", s: "Ce qui reste à annoncer", l: S.map((d) => [d.titre, d.parution ? "Prévu le " + jour(d.parution) : "En préparation"]) });
-  const H = [...Object.entries(C), ...Object.entries(p.suivi?.habitudes ?? {})].filter(([, v]) => String(v).trim()); if (H.length) L.push({ t: "Vos habitudes", s: "Qui valide, qui répond", l: H });
+  const H = [...(p.contact ? [["Qui valide", [p.contact, p.fonction].filter(Boolean).join(", ")]] : []), ...acces.filter((a) => a.qui).map((a) => [a.nom, a.qui]), ...Object.entries(C), ...Object.entries(p.suivi?.habitudes ?? {})].filter(([, v]) => String(v).trim()); if (H.length) L.push({ t: "Vos habitudes", s: "Qui valide, qui répond", l: H });
   L.push({ t: "Le journal", s: `${pieces.length} demande${pieces.length > 1 ? "s" : ""}, du premier au dernier jour`, l: pieces.map((x) => [x.titre, jour(x.jour)]) }); return pieces.length ? L : L.slice(0, -1);
 }
 export const jour = (d) => d ? new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^1 /, "1er ") : "";
