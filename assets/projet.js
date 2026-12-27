@@ -6,7 +6,7 @@
   /* les jalons montrés au client, et ce qui les termine */
   var JALONS = {
     saison:[["Commande","accord"],["Cadrage","cadrage"],["Direction","direction_ok"],["Brochure","brochure_ok"],["Bon à tirer","bat_ok"],["Déclinaisons","livraison"]],
-    dates:[["Commande","accord"],["Votre brief","cadrage"],["Première date","direction_ok"],["Toutes vos dates","livraison"],["La saison","fin_saison"]],
+    dates:[["Commande","accord"],["Votre brief","cadrage"],["Première date","direction_ok"],["Bon à tirer","bat_ok"],["Vos fichiers","livraison"]],
     photo:[["Date réservée","accord"],["Déroulé","cadrage"],["Reportage","reportage"],["Photos","livraison"]],
     site:[["Commande","accord"],["Contenus","cadrage"],["Première version","version_ok"],["En ligne","livraison"]],
     pret:[["Commande","acompte"],["Ajustements","cadrage"],["Site ajusté","version_ok"],["En ligne","livraison"]],
@@ -51,7 +51,7 @@
     : svg("101 57 98 186", '<path fill="currentColor" fill-rule="evenodd" d="M103.01,59.34h93.97v181.31h-93.97V59.34ZM195.66,60.67h-91.32v178.78h91.32V60.67Z"/><polygon fill="currentColor" points="179.42 76.92 179.42 158.43 136.95 158.43 136.95 174.56 179.42 174.56 179.42 223.32 120.58 223.32 120.58 207.07 163.05 207.07 163.05 190.93 120.58 190.93 120.58 142.05 163.05 142.05 163.05 125.92 120.7 125.92 120.58 109.55 163.05 109.55 163.05 93.3 120.58 93.3 120.58 76.92 179.42 76.92"/>', "pj-le"); }
 
   /* les petits dessins des tuiles */
-  var PLUS = '<path d="M12 5v14M5 12h14"/>', BAS = '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', FERME = '<path d="M6 6l12 12M18 6L6 18"/>', BULLE = '<path d="M20 12a7.5 7.5 0 01-11 6.6L4.500 20l1.400-4A7.500 7.500 0 1120 12z"/>', CRAYON = '<path d="M5 19l1-4L16.500 4.500l3 3L9 18z"/>';
+  var FLECHE = '<path d="M5 12h14M13 6l6 6-6 6"/>', PLUS = '<path d="M12 5v14M5 12h14"/>', BAS = '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', FERME = '<path d="M6 6l12 12M18 6L6 18"/>', BULLE = '<path d="M20 12a7.5 7.5 0 01-11 6.6L4.500 20l1.400-4A7.500 7.500 0 1120 12z"/>', CRAYON = '<path d="M5 19l1-4L16.500 4.500l3 3L9 18z"/>';
 
   function rendre(racine, D, api){
     var F = D.marque === "fill", E = {}, pub = D.type_client === "public", part = D.type_client === "particulier", dv = D.devis || {}, s = D.suivi || {};
@@ -169,7 +169,7 @@
     function menu(){
       var dn = (D.fil || []).slice(-1)[0], neuf = !!(dn && dn.qui === "toi" && dn.le > (s.fil_vu || "")), P = D.plan || [], av = -1, FA = D.factures || [], fini = E.livraison || s.livraison;
       P.forEach(function(q, n){ if(E[q.k] || q.k === "corrections" && E.version_ok) av = n; }); var pr = P[av + 1], np = 1 + FA.length + (s.versions || []).filter(function(v){ return v !== der || !relire; }).length + (s.documents || []).length;
-      var toi = relire || !E.cadrage || DT && s.mois && !s.mois.fait, V = [["accueil", "Accueil", toi ? "à vous" : fini ? "tout est là" : "en cours", toi], ["deroule", "Déroulé", Math.min(av + 2, P.length) + " sur " + P.length], ["message", "Messages", neuf ? "nouveau" : dn ? dn.qui === "client" ? "envoyé" : "à jour" : "nous écrire", neuf], ["pieces", "Pièces", np + (np > 1 ? " fichiers" : " fichier")]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); });
+      var toi = relire || !E.cadrage , V = [["accueil", "Accueil", toi ? "à vous" : fini ? "tout est là" : "en cours", toi], ["deroule", "Déroulé", Math.min(av + 2, P.length) + " sur " + P.length], ["message", "Messages", neuf ? "nouveau" : dn ? dn.qui === "client" ? "envoyé" : "à jour" : "nous écrire", neuf], ["pieces", "Pièces", np + (np > 1 ? " fichiers" : " fichier")]].filter(function(q){ return q[0] === "accueil" || racine.querySelector(":scope>#" + q[0]); });
       var nav = h("nav", {c:"pj-nv", "aria-label":"Votre projet"}), lg = h("i", {c:"pj-lg", "aria-hidden":"true"}), B = {}, rg = function(v){ return V.map(function(q){ return q[0]; }).indexOf(v); };
       [].forEach.call(racine.children, function(x){ x.setAttribute("data-v", x.tagName === "FOOTER" ? "message" : x.id === "deroule" || x.id === "message" || x.id === "pieces" ? x.id : "accueil"); });
       /* en bref : seulement quand rien ne presse, ce qui vient et le dernier mot échangé */
@@ -194,7 +194,7 @@
     }
 
     function vueProjet(){
-      if(DT && !relire) return vueDates();
+      if(DT && (!relire || der.etape === "bat")) return vueDates();
       var FA = D.factures || [], due = FA.filter(function(q){ return !q.payee_le && !pub; })[0], vir0 = s.accord && s.accord.mode === "virement";
       var facVir = E.facture_a ? "La facture de " + eur(D.acompte) + " est partie par mail, avec le RIB." : "La facture de " + eur(D.acompte) + " arrive par mail, avec le RIB.", duVir = !pub && s.accord && s.accord.mode === "virement" && !s.paye && !E.acompte;
       var x = feuille("pj-1"), fin = cur >= J.length; haut(x, D.structure || ""); titre(x, fin ? "Projet terminé" : "Votre projet", DT && s.titre || D.objet, "h1");
@@ -296,8 +296,8 @@
       g.addEventListener("click", function(e){ if(e.target === g) g.close(); }); g.addEventListener("close", function(){ g.remove(); if(g.apres) g.apres(g.ok); }); racine.appendChild(g); if(g.showModal) g.showModal(); g.querySelector(".fd-x").blur(); return g; }
 
     /* la frise : cinq repères, le jour en grand ; on touche pour savoir ce qui s'y passe */
-    function frise(z){ var N = {cadrage:"Votre brief", direction:"Première date", direction_ok:"Votre accord", livraison:"Tout est prêt", fin_saison:"Le bilan"}, L = (D.plan || []).filter(function(q){ return N[q.k]; }), c = -1, ol = h("ol", {c:"fr"}), p = h("p", {c:"fr-t", hidden:true, role:"status"}), sel = -1;
-      L.forEach(function(q, n){ if(E[q.k]) c = n; });
+    function frise(z){ var N = {cadrage:"Votre brief", direction:"Première date", direction_ok:"Votre accord", bat:"Bon à tirer", livraison:"Vos fichiers"}, L = (D.plan || []).filter(function(q){ return N[q.k]; }), c = -1, ol = h("ol", {c:"fr"}), p = h("p", {c:"fr-t", hidden:true, role:"status"}), sel = -1;
+      L.forEach(function(q, n){ if(q.k === "bat" ? E.bat_ok : E[q.k]) c = n; });
       L.forEach(function(q, n){ var fait = n <= c, b = h("button", {type:"button", "aria-label":N[q.k] + (fait ? ", fait" : q.d ? ", " + jourM(q.d) : "")}, h("b", null, fait ? ok() : q.d ? numJ(q.d) : "5"), h("small", null, fait ? "" : q.d ? dj(q.d, {month:"short"}) : "min"), h("i"), h("span", null, N[q.k]));
         b.addEventListener("click", function(){ var o = sel === n; sel = o ? -1 : n; p.hidden = o; p.textContent = typo(q.x); [].forEach.call(ol.children, function(l, k){ l.firstChild.setAttribute("aria-expanded", String(k === sel)); }); }); b.setAttribute("aria-expanded", "false");
         ol.appendChild(h("li", {c:(fait ? "f" : n === c + 1 ? "c" : "") + (q.q ? " q" : "")}, b)); });
@@ -306,48 +306,56 @@
     /* trois affiches de son dossier, en éventail */
     function eventail(z, L){ if(L && L.length) z.appendChild(h("div", {c:"ev", "aria-hidden":"true"}, L.slice(0, 3).map(function(u){ return h("img", {src:u, alt:""}); }))); }
 
+    /* les visuels d'une version ou de la livraison, rangés par date : la clé « date-01 » est la première, « kit-1 » le kit de la saison */
+    function habiller(A){ var V = (s.versions || []).filter(function(v){ return v.cles && v.cles.length; }), v = V.filter(function(q){ return q.etape === "bat"; }).slice(-1)[0] || V.slice(-1)[0], K = {id:"kit", kit:1, t:"Vos gabarits", fichiers:[]}, F = s.livraison && s.livraison.fichiers || [];
+      A.forEach(function(q){ q.fichiers = []; }); function de(c){ return c === "kit-1" ? K : A[Number(String(c).slice(5)) - 1]; }
+      if(v) v.cles.forEach(function(c, n){ var q = de(c), u = v.imgs[n], nom = String((v.noms || [])[n] || "").split(", ").pop(); if(!q || !u) return; q.fichiers.push({t:maj(nom), vue:u, i:n}); if(q.fichiers.length === 1){ q.vue = petiteV(u); q.grand = u; } });
+      F.forEach(function(f){ var q = f.cle && de(f.cle); if(q) q.zip = f.lien; }); return K; }
+    function petiteV(u){ return /functions\/v1\/projet\?i=/.test(u) ? u + "&p=1" : u; }
+
     /* l'accueil : une phrase, la frise, les dates */
-    function vueDates(){ var x = feuille("pj-1 dx"), A = s.dates || [], auj = D.auj || new Date().toISOString().slice(0, 10), der2 = (s.versions || []).slice(-1)[0], li = E.livraison || s.livraison, M = A.filter(function(q){ return !q.photo && !q.vue; }); haut(x, D.structure || "");
+    function vueDates(){ var x = feuille("pj-1 dx"), A = s.dates || [], auj = D.auj || new Date().toISOString().slice(0, 10), li = E.livraison || s.livraison, K = habiller(A), M = A.filter(function(q){ return !q.photo && !q.vue; }); haut(x, D.structure || "");
       function dire(a, b){ titre(x, a, b, "h1"); }
       if(!E.cadrage) brief(x, dire);
-      else if(E.fin_saison){ var b = s.bilan || {}; dire("La saison est passée", (b.dates || A.length) + " dates, " + (b.visuels || A.length * 5) + " visuels"); grille(A, "suite"); }
-      else if(li && s.mois && !s.mois.fait){ var nom = dj(s.mois.m + "-01", {month:"long"}); dire("Vos dates " + (/^[ao]/.test(nom) ? "d'" : "de ") + nom, "rien ne change ?"); mois(x, A); grille(A, "", auj); }
-      else if(li){ if(s.mois && s.mois.fait) dire("C'est noté", s.mois.fait === "change" ? "le visuel refait arrive ici" : "rien ne change"); else dire("Tout est prêt", "touchez une date"); grille(A, "tout", auj); }
-      else { var ok1 = E.direction_ok, co = der2 && der2.reponse === "corriger", et = etapeP(ok1 ? "livraison" : "direction"); if(co) dire("C'est noté", "la nouvelle version arrive ici"); else dire(ok1 ? "C'est validé" : "On s'en occupe", (ok1 ? "les autres dates arrivent " : "votre première date arrive ") + (et.d ? jourM(et.d) : "bientôt")); frise(x); grille(A, M.length ? "photos" : "mot"); }
+      else if(relire) bonATirer(dire, A, K);
+      else if(li){ if(s.suite && s.suite <= auj){ dire("La saison " + (s.suivante || "prochaine"), "on la prépare ?"); grille(A, "suite", auj); } else { dire("Tout est prêt", "touchez une date"); grille(A, K.fichiers.length || K.zip ? "kit" : "mot", auj, K); } }
+      else { var ok1 = E.direction_ok, co = der && der.reponse === "corriger", et = etapeP(ok1 ? "bat" : "direction"); if(E.bat_ok) dire("C'est signé", "vos fichiers s'ouvrent ici"); else if(co) dire("C'est noté", "la nouvelle version arrive ici"); else dire(ok1 ? "C'est validé" : "On s'en occupe", (ok1 ? "les autres dates arrivent " : "votre première date arrive ") + (et.d ? jourM(et.d) : "bientôt")); frise(x); grille(A, M.length ? "photos" : "mot"); }
       pieces(); }
 
     /* les dates au mur : la prochaine en grand, les autres autour, et une seule tuile pour agir */
-    function grille(A, geste, auj){ var n = A.length; if(!n) return; var z = feuille("pj-n"), p = A.filter(function(q){ return !auj || q.d >= auj; })[0] || A[0], r = (4 - (n + 3) % 4) % 4, grand = geste && r !== 1; z.id = "dates"; if(!geste) r = 0; else if(!grand) r = (4 - n % 4) % 4; if(r < 2) r = 4;
-      var g = h("div", {c:"mu" + (geste ? "" : " m5")}), L = grand ? [p].concat(A.filter(function(q){ return q !== p; })) : A;
-      L.forEach(function(q, k){ var im = q.vue || q.photo; g.appendChild(h("button", {type:"button", c:(q.vue ? "v" : q.photo ? "p" : "n") + (grand && !k ? " gr" : "") + (auj && q.d < auj ? " pa" : "") + (q.chg ? " ch" : ""), "aria-label":q.t + ", " + quandD(q), onclick:function(){ if(!im && api) photos(null, [q]); else fiche(q); }}, im ? h("img", {src:grand && !k && q.grand || im, alt:""}) : null, q.vue ? null : h("span", null, h("b", null, numJ(q.d)), h("small", null, dj(q.d, {month:"short"}))), im ? null : dessin(PLUS))); });
-      if(geste){ var M = A.filter(function(q){ return !q.photo && !q.vue; }), T = {tout:["Tout télécharger", A.length * 5 + " fichiers", BAS], photos:[M.length > 1 ? "Ajouter " + enLettres(M.length) + " photos" : "Ajouter une photo", "quand vous pourrez", PLUS], mot:["Une question ?", "on vous répond ici", BULLE], suite:["La prochaine saison ?", "déposez votre programme", PLUS]}[geste], t = [h("span", null, h("b", null, T[0]), h("small", null, T[1])), dessin(T[2])], c = "ac" + (geste === "photos" || geste === "suite" ? " vif" : ""), st = "grid-column:span " + r, e;
+    function grille(A, geste, auj, K, ouvrir){ var n = A.length; if(!n) return; var z = feuille("pj-n"), p = A.filter(function(q){ return !auj || q.d >= auj; })[0] || A[0], r = (4 - (n + 3) % 4) % 4, grand = r !== 1; z.id = "dates"; if(!grand) r = (4 - n % 4) % 4; if(r < 2) r = 4;
+      var g = h("div", {c:"mu"}), L = grand ? [p].concat(A.filter(function(q){ return q !== p; })) : A;
+      L.forEach(function(q, k){ var im = q.vue || q.photo; q.el = h("button", {type:"button", c:(q.vue ? "v" : q.photo ? "p" : "n") + (grand && !k ? " gr" : "") + (auj && q.d < auj ? " pa" : ""), "aria-label":q.t + ", " + quandD(q), onclick:function(){ if(ouvrir) ouvrir(q); else if(!im && api) photos(null, [q]); else fiche(q); }}, im ? h("img", {src:grand && !k && q.grand || im, alt:""}) : null, q.vue ? null : h("span", null, h("b", null, numJ(q.d)), h("small", null, dj(q.d, {month:"short"}))), im ? null : dessin(PLUS)); g.appendChild(q.el); });
+      if(geste){ var M = A.filter(function(q){ return !q.photo && !q.vue; }), T = {kit:["Vos gabarits", "les cinq formats, vides", relire ? FLECHE : BAS], photos:[M.length > 1 ? "Ajouter " + enLettres(M.length) + " photos" : "Ajouter une photo", "quand vous pourrez", PLUS], mot:["Une question ?", "on vous répond ici", BULLE], suite:["Votre nouveau programme", "déposez-le, même provisoire", PLUS]}[geste], t = [h("span", null, h("b", null, T[0]), h("small", null, T[1])), dessin(T[2])], c = "ac" + (geste === "photos" || geste === "suite" ? " vif" : ""), st = "grid-column:span " + r, e;
         if(geste === "suite"){ e = h("label", {c:c, style:st}, fichier("Votre programmation", 1, function(L){ L.forEach(function(f){ joindre(f, {suite:1}); }); e.querySelector("b").textContent = "C'est reçu, merci"; e.querySelector("small").textContent = "le devis arrive ici"; }, "image/*,.pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.csv"), t); }
-        else e = h("button", {type:"button", c:c, style:st, onclick:function(ev){ if(geste === "photos") photos(null, M); else if(geste === "mot"){ if(racine._aller) racine._aller("message"); } else if(s.livraison && s.livraison.lien) window.open(s.livraison.lien, "_blank", "noopener"); }}, t); g.appendChild(e); }
+        else e = h("button", {type:"button", c:c, style:st, onclick:function(){ if(geste === "photos") photos(null, M); else if(geste === "mot"){ if(racine._aller) racine._aller("message"); } else if(ouvrir) ouvrir(K); else fiche(K); }}, t); if(K) K.el = e; g.appendChild(e); }
       z.appendChild(g); }
 
-    /* une date : son visuel, puis trois gestes */
-    function fiche(q){ var F5 = q.fichiers || [], g = volet(q.t, maj(quandD(q))), c = g.corps, bas = h("div");
-      if(q.chg) c.appendChild(h("p", {c:"fd-c"}, h("b", null, q.chg.t), " " + q.chg.x));
-      if(F5.length) c.appendChild(h("ul", {c:"fd-g", tabindex:"0", "aria-label":"Les visuels, à balayer"}, F5.map(function(f){ return h("li", null, h("img", {src:f.vue, alt:f.t + " de " + q.t}), h("a", {href:f.lien || f.vue, target:"_blank", rel:"noopener", download:true}, h("b", null, f.t), dessin(BAS))); })));
-      else if(q.photo) c.appendChild(h("img", {c:"fd-ph", src:q.photo, alt:"La photo de " + q.t}));
-      c.appendChild(bas); gestes();
-      function gestes(){ bas.textContent = ""; bas.appendChild(h("div", {c:"ge"}, E.fin_saison ? null : h("button", {type:"button", onclick:changer}, dessin(CRAYON), h("span", null, "Ça change")), racine._aller ? h("button", {type:"button", onclick:function(){ g.close(); racine._aller("message"); var ta = racine.querySelector("#pj-msg"); if(ta){ ta.value = "« " + q.t + " », le " + dj(q.d, {day:"numeric", month:"long"}) + " : "; ta.dispatchEvent(new Event("input")); ta.focus(); } }}, dessin(BULLE), h("span", null, "Une question")) : null)); }
-      function changer(){ [].forEach.call(c.children, function(e){ if(e !== bas) e.hidden = true; }); bas.textContent = ""; bas.appendChild(change([q], function(){ g.close(); refaire(); })); bas.scrollIntoView({block:"nearest"}); } }
+    /* une date : son visuel, puis au plus trois gestes */
+    function balayer(q, geste){ return h("ul", {c:"fd-g", tabindex:"0", "aria-label":"Les visuels, à balayer"}, q.fichiers.map(function(f){ return h("li", null, h("img", {src:f.vue, alt:f.t + ", " + q.t}), geste ? geste(f) : h("p", null, f.t)); })); }
+    function fiche(q){ var g = volet(q.t, q.kit ? "pour toute l'année" : maj(quandD(q))), c = g.corps, G3 = h("div", {c:"ge"});
+      if(q.fichiers && q.fichiers.length) c.appendChild(balayer(q)); else if(q.photo) c.appendChild(h("img", {c:"fd-ph", src:q.photo, alt:"La photo de " + q.t}));
+      if(q.zip) c.appendChild(h("a", {c:"pj-b", href:q.zip, target:"_blank", rel:"noopener"}, h("span", null, "Télécharger"), dessin(BAS)));
+      if(racine._aller) G3.appendChild(h("button", {type:"button", onclick:function(){ g.close(); racine._aller("message"); var ta = racine.querySelector("#pj-msg"); if(ta){ ta.value = "« " + q.t + " »" + (q.d ? ", le " + dj(q.d, {day:"numeric", month:"long"}) : "") + " : "; ta.dispatchEvent(new Event("input")); ta.focus(); } }}, dessin(BULLE), h("span", null, "Une question")));
+      if(q.zip) G3.appendChild(h("button", {type:"button", onclick:function(){ g.close(); suiteFill(q); }}, dessin(CRAYON), h("span", null, "Modifier"))); c.appendChild(G3); }
+    /* le bon à tirer est signé : un changement est une nouvelle commande, chez Fill */
+    function suiteFill(q){ var g = volet("Un changement ?", "Fill s'en occupe, à l'unité"); g.corps.appendChild(h("p", {c:"pj-p"}, "Votre bon à tirer est signé, ces fichiers sont définitifs. Un horaire, une salle ou une date à reprendre : 39 € par visuel.")); g.corps.appendChild(h("a", {c:"pj-b", href:"https://fill.studioes.fr/demande/", target:"_blank", rel:"noopener"}, h("span", null, "Commander chez Fill"), fl())); }
+
+    /* le bon à tirer : on regarde chaque date, on corrige en touchant l'image, puis on signe */
+    function bonATirer(dire, A, K){ dire("Bon à tirer", "un dernier regard, puis c'est définitif"); racine.classList.add("pj-bt"); var N = der.noms || [], PT = [], clef = "pj-v-" + der.id, bar = h("div", {c:"pj-br"}), bd = h("form", {novalidate:true}), er = h("p", {c:"pj-er", role:"alert", hidden:true}); bd.addEventListener("submit", function(e){ e.preventDefault(); }); bar.appendChild(bd);
+      var garder = function(){ if(api) try{ localStorage.setItem(clef, JSON.stringify({p:PT})); }catch(e){} };
+      if(api) try{ (JSON.parse(localStorage.getItem(clef) || "{}").p || []).forEach(function(q){ PT.push(q); }); }catch(e){}
+      var pt = G.Reperes ? G.Reperes({images:der.imgs.map(function(u, n){ return {nom:N[n] || "Visuel " + (n + 1), src:u, mini:petiteV(u)}; }), points:PT, change:function(){ garder(); barre(); }, racine:function(){ var r = x0.getRootNode(); return r === document ? document.body : r; }}) : null, x0 = racine.querySelector(".pj-1");
+      grille(A, K.fichiers.length ? "kit" : "", null, K, function(q){ if(q.el) q.el.classList.add("vu"); var g = volet(q.t, q.kit ? "pour toute l'année" : maj(quandD(q)), "C'est juste"); g.corps.appendChild(balayer(q, function(f){ return h("button", {type:"button", onclick:function(){ g.close(); if(pt) pt.ouvrir(f.i, null, true); }}, h("b", null, f.t), h("span", null, dessin(CRAYON), "Corriger")); })); });
+      var z = h("section", {c:"pj-s co-l", hidden:true}, h("h2", null, "À corriger")); if(pt) z.appendChild(pt.liste()); racine.appendChild(z); racine.appendChild(bar); barre(); if(pt && PT.length) pt.peindre();
+      function nb(){ return PT.filter(function(q){ return (q.t || "").trim(); }).length; }
+      function barre(){ var n = nb(); A.concat(K).forEach(function(q){ if(q.el && (q.fichiers || []).some(function(f){ return PT.some(function(p){ return p.i === f.i && (p.t || "").trim(); }); })) q.el.classList.remove("vu"); }); z.hidden = !n; bd.textContent = ""; bd.appendChild(er); var b = h("button", {c:"pj-b", type:"button"}, h("span", null, n ? "Envoyer " + (n > 1 ? "mes " + n + " corrections" : "ma correction") : "Signer le bon à tirer"), n ? fl() : ok()); b.addEventListener("click", function(){ if(n) rep(b, "corriger"); else signer(); }); bd.appendChild(b); }
+      function signer(){ var g = volet("C'est définitif", "après, plus de correction"), f = h("form", {novalidate:true}), b = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Je signe le bon à tirer"), ok()); g.corps.appendChild(h("p", {c:"pj-p"}, "Dates, heures, noms et tarifs sont justes. Vos fichiers s'ouvrent aussitôt. Un changement plus tard se commande à part.")); f.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); f.appendChild(b); f.addEventListener("submit", function(e){ e.preventDefault(); rep(b, "ok", f, g); }); g.corps.appendChild(f); }
+      function rep(b, r, f, g){ envoyer(f || bd, b, {action:"relire", version:der.id, reponse:r, remarque:"", points:r === "ok" ? undefined : PT}, function(d){ try{ localStorage.removeItem(clef); }catch(e){} if(g) g.close(); rendre(racine, d, api); scrollTo(0, 0); }); } }
     function refaire(){ var v = racine.getAttribute("data-vue"), y0 = scrollY; rendre(racine, D, api); if(v && v !== "accueil" && racine._aller) racine._aller(v); scrollTo(0, y0); }
 
-    /* un changement : on touche ce qui change, on précise en deux mots */
-    function change(L, fait){ var CH = [["horaire", "L'horaire", "Le nouvel horaire"], ["lieu", "La salle", "La nouvelle salle"], ["complet", "C'est complet", "Un mot à ajouter ?"], ["report", "C'est reporté", "La nouvelle date"], ["annule", "C'est annulé", "Un mot à ajouter ?"], ["autre", "Autre chose", "Ce qui change"]], quoi = "", cible = L[0], f = h("form", {novalidate:true, c:"cg"}), pr = h("div", {hidden:true}), i = champ("precision", "", "", ""), bt = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Envoyer"), fl());
-      if(L.length > 1) f.appendChild(pastilles(L.map(function(q){ return [q.id, q.t]; }), cible.id, function(v){ cible = L.filter(function(q){ return q.id === v; })[0]; }, "Quelle date ?"));
-      f.appendChild(pastilles(CH, "", function(v){ quoi = v; i.querySelector("b").textContent = CH.filter(function(q){ return q[0] === v; })[0][2]; pr.hidden = false; }, "Qu'est-ce qui change ?")); pr.appendChild(i); pr.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); pr.appendChild(bt); f.appendChild(pr);
-      f.addEventListener("submit", function(e){ e.preventDefault(); if(!quoi) return; var x = i.querySelector("input").value.trim(), n = CH.filter(function(q){ return q[0] === quoi; })[0][1]; envoyer(pr, bt, {action:"date", id:cible.id, quoi:quoi, texte:x}, function(){ var q = (s.dates || []).filter(function(o){ return o.id === cible.id; })[0]; if(q) q.chg = {t:n + (x ? " : " + x : "") + ".", x:"Le nouveau visuel arrive ici."}; fait(); }); }); return f; }
     /* des pastilles à toucher : une seule, ou plusieurs */
     function pastilles(L, on, fait, nom, multi){ var g = h("div", {c:"br-ch", role:"group", "aria-label":nom || ""}); L.forEach(function(q){ var est = multi ? on.indexOf(q[0]) >= 0 : on === q[0], b = h("button", {type:"button", "aria-pressed":String(est)}, q[3] ? dessin(q[3]) : null, h("span", null, q[1])); b.addEventListener("click", function(){ if(multi){ var k = on.indexOf(q[0]); if(k < 0) on.push(q[0]); else on.splice(k, 1); b.setAttribute("aria-pressed", String(k < 0)); } else [].forEach.call(g.children, function(o){ o.setAttribute("aria-pressed", String(o === b)); }); fait(q[0]); }); g.appendChild(b); }); return h("div", null, nom ? h("h3", null, nom) : null, g); }
-
-    /* une fois par mois : deux affiches, deux boutons */
-    function mois(x, A){ var L = A.filter(function(q){ return s.mois.ids.indexOf(q.id) >= 0; }), f = h("form", {novalidate:true}), b = h("button", {c:"pj-b", type:"submit"}, h("span", null, "Rien ne change"), ok());
-      x.appendChild(h("div", {c:"mo"}, L.map(function(q){ return h("button", {type:"button", "aria-label":q.t + ", " + quandD(q), onclick:function(){ fiche(q); }}, h("img", {src:q.grand || q.vue, alt:""})); })));
-      f.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); f.appendChild(h("div", {c:"du"}, h("button", {c:"pj-b cl", type:"button", onclick:function(){ var g = volet("Qu'est-ce qui change ?"); g.corps.appendChild(change(L, function(){ s.mois.fait = "change"; g.close(); refaire(); })); }}, "Ça change"), b));
-      f.addEventListener("submit", function(e){ e.preventDefault(); envoyer(f, b, {action:"mois", mois:s.mois.m, ok:1}, function(){ s.mois.fait = "ok"; refaire(); }); }); x.appendChild(f); }
 
     /* les photos qui manquent : on touche, ou on envoie tout d'un coup */
     function photos(C, M, fin){ var g = volet(M.length ? M.length > 1 ? enLettres(M.length).replace(/^./, function(a){ return a.toUpperCase(); }) + " photos" : M[0].t : "Vos photos", M.length ? "quand vous pourrez" : "elles sont toutes là", fin ? "C'est bon" : null), gr = h("div", {c:"ph"}), et = h("p", {c:"pj-m", role:"status"}), change1 = 0, vrac = 0;
