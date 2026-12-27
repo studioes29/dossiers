@@ -33,7 +33,7 @@
 .ps .i{width:26px;height:26px}.ps b{font:800 25px/1 Br;letter-spacing:-.05em}.ps small{display:block;font:400 16px/1.35 It;margin-top:7px;letter-spacing:0;opacity:.85}
 .qd a{white-space:nowrap}.qd{font-size:18px;margin-top:22px;max-width:32em;text-wrap:pretty}
 /* seulement sur l'essai : passer d'un moment à l'autre */
-.es{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));translate:-50% 0;z-index:9;display:flex;gap:2px;padding:5px;border-radius:19px;background:var(--e);box-shadow:0 14px 30px -10px rgba(0,0,0,.7),0 0 0 1px rgba(248,245,242,.16)}.es button{min-height:44px;padding:0 13px;border-radius:14px;color:var(--s);font:650 15px/1 It;white-space:nowrap}.es [aria-pressed=true]{background:var(--c);color:var(--e)}
+.es{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));translate:-50% 0;z-index:9;display:flex;gap:2px;padding:5px;border-radius:19px;background:var(--e)}.es button{min-height:44px;padding:0 13px;border-radius:14px;color:var(--s);font:650 15px/1 It;white-space:nowrap}.es [aria-pressed=true]{background:var(--c);color:var(--e)}
 .rl .pd{padding-bottom:110px}
 @media(min-width:900px){
 .rl .act{margin-top:20px}.act p{flex:0 1 32em}
