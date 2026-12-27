@@ -243,7 +243,9 @@ const seul = (t: Promise<unknown>) => { try { (globalThis as any).EdgeRuntime.wa
 async function ouvrirRelais(p: P) {
   if (p.champs?.organisation || !p.suivi?.accord || !p.email || !enEspace(p)) return;
   let { data: id } = await sb.rpc("relais_compte", { p_email: p.email });
-  if (!id) { const { data, error } = await sb.auth.admin.createUser({ email: p.email, email_confirm: true }); if (error) throw new Error(error.message); id = data.user.id; }
+  if (!id) { const { data, error } = await sb.auth.admin.createUser({ email: p.email, email_confirm: true }); id = data?.user?.id;
+    // deux passages au même moment : l'autre vient de créer le compte, on le reprend
+    if (!id) { await new Promise((r) => setTimeout(r, 1200)); id = (await sb.rpc("relais_compte", { p_email: p.email })).data; if (!id) throw new Error(error?.message ?? "compte"); } }
   const { data: org, error } = await sb.rpc("espace_ouvrir", { p_projet: p.id, p_user: id }); if (error) throw new Error(error.message);
   const { data: q } = await sb.from("projet").select("champs, suivi").eq("id", p.id).single(); p.champs = q?.champs ?? { ...p.champs, organisation: org }; p.suivi = q?.suivi ?? p.suivi;
 }
@@ -589,7 +591,7 @@ async function tournee() {
   }
   // les relais : l'espace à la signature, le premier jour, le point du vendredi, la fin, et des nouvelles un mois après
   for (const p of (act ?? []).filter((x: any) => x.proc === "relais" && x.suivi?.accord) as any[]) try { const a = (k: string) => p.projet_evenement.some((y: any) => y.cle === k), sem = new Date(auj + "T12:00:00Z").getUTCDay();
-    if (!p.champs?.organisation) { try { await ouvrirRelais(p); } catch (e) { if (!a("erreur")) await noter(p, "erreur", "auto", "Sa page de relais ne s'est pas ouverte : " + net((e as Error).message, 160) + "."); throw e; } }
+    if (!p.champs?.organisation) { try { await ouvrirRelais(p); } catch (e) { if (!a("erreur")) await noter(p, "erreur", "auto", "Son espace ne s'est pas ouvert : " + net((e as Error).message, 160) + "."); throw e; } }
     if (!a("prise")) { const jd = p.suivi.debut; if (jd && jd <= auj && (heure >= 8 || p.essai)) { await annuler(p, "relais_visio"); await noter(p, "prise", "auto", "Le relais commence aujourd'hui.", {}, true); } else if (!jd && !a("rappel_visio") && Date.now() - Date.parse(p.suivi.accord.le) > 4 * 864e5) await noter(p, "rappel_visio", "auto", "Relais signé il y a quatre jours, sans brief ni visio : un appel aiderait."); continue; }
     if (a("livraison")) continue; const { data: V } = await sb.rpc("relais_vue", { p_projet: p.id }); if (!V?.fin) continue; const R = vueRelais(p, V, { faits: new Set(p.projet_evenement.map((y: any) => y.cle)) }), J = Math.round((Date.parse(V.fin) - Date.parse(auj)) / 864e5);
     if (auj > V.fin) { const { data: apres } = await sb.rpc("ajouter_ouvres", { j: plusJours(V.fin, 29), n: 1 }); await sb.from("projet_mail").insert({ projet_id: p.id, cle: "relais_apres", prevu: `${apres}T08:17:00Z` }); await noter(p, "livraison", "auto", "Relais terminé. Sa page est devenue le dossier de passation. Il te reste à retirer Fill de ses comptes."); continue; }

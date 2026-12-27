@@ -250,7 +250,7 @@ begin
     perform projet_appel('{"action":"tournee"}'); return new;
   end if;
   insert into projet_mail (projet_id, cle, prevu) values (p, 'relais_ouvert', now()), (p, 'relais_visio', (ajouter_ouvres(prive.aujourdhui(), 2) + time '09:07') at time zone 'Europe/Paris');
-  perform projet_noter(p, 'accord', 'client', 'Relais de ' || du || ' signé en ligne par ' || (c->>'nom') || '. Il remplit maintenant son brief sur sa page, ou choisit une visio.', '{}', false);
+  perform projet_noter(p, 'accord', 'client', 'Relais de ' || du || ' signé en ligne par ' || (c->>'nom') || '. Il remplit maintenant son brief dans son espace, ou choisit une visio.', '{}', false);
   perform projet_appel('{"action":"tournee"}');
   return new;
 exception when others then raise warning 'relais_depuis_commande : %', sqlerrm; return new; end $function$;
