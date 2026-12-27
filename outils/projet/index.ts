@@ -2,6 +2,8 @@
 // mails du suivi, les alertes à Ewen et les rendez-vous cal.com. Source : dossiers/outils/projet/ (dépôt studioes29/dossiers).
 //   POST {action, jeton, …}  depuis la page du client : lire, accepter, fil, question, cadrage, relire, suivi
 //   POST ?cal                 depuis cal.com : réservation, report, annulation
+//   POST {action:"entrer", jeton}  depuis l'espace Fill : le lien personnel ouvre la session du référent, sans mot de passe
+//   POST {action:"espace_brief", brief}  (session du référent) : le brief de lancement, demandes et fichiers compris
 //   POST {action:"relever"}  (jeton pilote) : les réponses par mail rejoignent la conversation (courrier.ts)
 //   POST {action:"facturer_fill", organisation} (clé serveur, fonction « notifier ») : les factures réglées à joindre au mail des unités
 //   POST {action:"tournee"}  (jeton pilote) : alertes à Ewen, mails dus, paiements à confirmer, rappels internes
@@ -17,13 +19,13 @@ import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { cheminsDe, lireDemande, pointRelais, vueRelais } from "./relais.js";
 import { identifiant } from "./identifiants.ts";
-import { planDe, calendrierDe, ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, enDates, nDates, plusJours, plusOuvres, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
+import { planDe, calendrierDe, ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, enDates, enEspace, lienEspace, nDates, plusJours, plusOuvres, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, CLE, { auth: { persistSession: false } });
 const EWEN = Deno.env.get("ALERTE_EMAIL") ?? "contact@studioes.fr";
-const ORIGINE = "https://dossiers.studioes.fr";
+const ORIGINE = "https://dossiers.studioes.fr", ORIGINE_FILL = "https://fill.studioes.fr";
 const cors = { "Access-Control-Allow-Origin": ORIGINE, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "86400", Vary: "Origin" };
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const net = (s: unknown, n = 300) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f<>]/g, " ").trim().slice(0, n);
@@ -86,7 +88,7 @@ const auJour = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/
 const datesVue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, { data } = await sb.from("hc_piece").select("id, livrable").eq("projet_id", p.id).eq("genre", "jointe").like("livrable", "photo-%").order("cree"), ph = new Map((data ?? []).map((x: any) => [x.livrable, `${Deno.env.get("SUPABASE_URL")}/functions/v1/projet?i=${x.id}&p=1`]));
   const avec = (L: any[]) => L.map((q: any) => ({ ...q, photo: ph.get("photo-" + q.id) ?? q.photo ?? null })), ouvert = !f.has("cadrage");
   return { dates: avec(s.dates ?? []), ...(ouvert ? { programme: avec(s.programme ?? []), identite: s.identite ?? null, brief: s.brief ?? null, apercu: s.apercu ?? null } : {}), suite: s.suite ?? null, suivante: s.suivante ?? null, suite_recu: s.suite_recu ?? null, garde: !!s.garde }; };
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}]); return { fil: FIL, ...(p.proc === "relais" && s.accord ? { page: "relais" } : {}), ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}]); return { fil: FIL, ...(enEspace(p) ? { espace: lienEspace(p) } : {}), ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, domaine: p.proc === "pret" ? p.champs?.domaine || null : null, site: p.proc === "pret" && p.champs?.site ? `https://studioes.fr/votre-site/?${p.champs.site}` : null, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers|programmation)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo, fin: s.suivi_fin ?? null, proche: finSuivi(), reste: !!s.suivi_reste } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent, ...DX } }; };
@@ -237,13 +239,54 @@ async function depuisDossier(b: any) {
 // ---- le relais : une seule page pour le client, du jour de son accord au dossier de passation (relais/, assets/relais.js)
 const serveur = (fn: string, corps: unknown) => fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/${fn}`, { method: "POST", headers: { Authorization: `Bearer ${CLE}`, "Content-Type": "application/json" }, body: JSON.stringify(corps) }).then((r) => r.ok, () => false);
 const seul = (t: Promise<unknown>) => { try { (globalThis as any).EdgeRuntime.waitUntil(t); } catch { /* hors de Supabase */ } };
-// son espace s'ouvre à la signature, sans mot de passe : la page suffit, il pourra s'y connecter s'il le veut
+// l'espace s'ouvre à la signature (ou au premier règlement par carte), sans mot de passe : relais ou formule à l'année
 async function ouvrirRelais(p: P) {
-  if (p.champs?.organisation || !p.suivi?.accord || !p.email) return;
+  if (p.champs?.organisation || !p.suivi?.accord || !p.email || !enEspace(p)) return;
   let { data: id } = await sb.rpc("relais_compte", { p_email: p.email });
   if (!id) { const { data, error } = await sb.auth.admin.createUser({ email: p.email, email_confirm: true }); if (error) throw new Error(error.message); id = data.user.id; }
-  const { data: org, error } = await sb.rpc("relais_ouvrir", { p_projet: p.id, p_user: id }); if (error) throw new Error(error.message);
+  const { data: org, error } = await sb.rpc("espace_ouvrir", { p_projet: p.id, p_user: id }); if (error) throw new Error(error.message);
   const { data: q } = await sb.from("projet").select("champs, suivi").eq("id", p.id).single(); p.champs = q?.champs ?? { ...p.champs, organisation: org }; p.suivi = q?.suivi ?? p.suivi;
+}
+/* le lien personnel de l'espace : celui de ses mails. Il ouvre la session du référent, et l'espace s'il ne l'est pas encore. */
+async function entrer(p: P) {
+  if (!enEspace(p)) return json({ page: `${PAGE}${ancre(p)}` });
+  await ouvrirRelais(p); const org = p.champs?.organisation; if (!org) return json({ erreur: "Votre espace s'ouvre. Réessayez dans une minute." }, 409);
+  const { data: o } = await sb.from("organisation").select("statut").eq("id", org).maybeSingle(); if (!o || o.statut === "resiliee") return json({ erreur: "Cet espace est fermé. Écrivez à contact@studioes.fr." }, 404);
+  const { data: R } = await sb.from("profil").select("email").eq("organisation_id", org).eq("role", "referent").eq("actif", true).order("creee").limit(1), email = R?.[0]?.email; if (!email) return json({ erreur: "Accès introuvable. Écrivez à contact@studioes.fr." }, 404);
+  const { data, error } = await sb.auth.admin.generateLink({ type: "magiclink", email }); if (error || !data?.properties?.hashed_token) throw new Error(error?.message ?? "lien");
+  return json({ token_hash: data.properties.hashed_token, type: "magiclink", email });
+}
+/* le brief de lancement : une seule version pour Fill à l'année et le relais. Il note les demandes, les canaux, qui valide, et range les fichiers. */
+const CANB: Record<string, string> = { site: "site internet", facebook: "Facebook", instagram: "Instagram", newsletter: "lettre d’information", bulletin: "bulletin", panneau: "panneau lumineux", appli: "application", linkedin: "LinkedIn", google: "fiche Google" };
+async function espaceBrief(req: Request, b: any) {
+  const { data: u } = await sb.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "")); if (!u?.user) return json({ erreur: "Votre session s'est fermée. Rouvrez le lien de votre mail." }, 401);
+  const { data: q } = await sb.from("profil").select("id, nom, role, actif, organisation_id").eq("id", u.user.id).maybeSingle(); if (!q?.actif || q.role !== "referent") return json({ erreur: "Le brief s'envoie depuis le compte du référent." }, 403);
+  const { data: o } = await sb.from("organisation").select("*").eq("id", q.organisation_id).single(), { data: p } = await sb.from("projet").select("*").eq("champs->>organisation", o.id).order("cree", { ascending: false }).limit(1).maybeSingle(), B = b.brief ?? {}, av = o.brief, rel = o.formule === "relais", f = p ? await faits(p.id) : new Set();
+  if (JSON.stringify(B).length > 40000) return json({ erreur: "Votre brief est trop long. Gardez l'essentiel, le reste s'écrit en message." }, 400);
+  if (rel && (o.statut === "active" || f.has("prise"))) return json({ erreur: "Le relais a commencé. Écrivez-nous ce qui change." }, 409);
+  const moi = B.moi ? 1 : 0, qui = net(B.qui, 120), mail = net(B.mail, 160).toLowerCase(), liste = (x: unknown, n: number) => (Array.isArray(x) ? x : []).slice(0, n);
+  if (!moi && (qui.length < 3 || !/^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/.test(mail))) return json({ erreur: "Indiquez le nom et l'adresse mail de la personne qui valide." }, 400);
+  // le premier jour d'un relais ; une visio déjà réservée l'a fixé avant le brief
+  let jour: string | null = null; if (rel && p) { const { data: V } = await sb.rpc("relais_vue", { p_projet: p.id }); jour = /^\d{4}-\d{2}-\d{2}$/.test(String(B.jour ?? "")) ? String(B.jour) : V?.tot;
+    if (jour !== p.suivi?.debut) { const { data: ok } = await sb.rpc("relais_jour_possible", { p_projet: p.id, p_jour: jour }); if (!ok) return json({ erreur: `Ce jour n'est pas possible. Choisissez un jour ouvré, au plus tôt le ${jourFr(V.tot)}.` }, 400); } }
+  const auj = auJour(), dates = liste(B.dates, 20).map((x: any) => ({ t: net(x?.t, 140), d: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.d ?? "")) && x.d >= auj ? String(x.d) : "" })).filter((x: any) => x.t.length > 2), deja = new Set((av?.dates ?? []).map((x: any) => x.t + "|" + x.d)), hors: string[] = [], n0 = dates.filter((x: any) => !deja.has(x.t + "|" + x.d));
+  for (const x of n0) { const quand = x.d ? `le ${jourFr(x.d)} ${x.d.slice(0, 4)}` : "", L = lireDemande(`${x.t}${quand ? ", " + quand : ""}`, auj); const { data: idD, error } = await sb.rpc("brief_demander", { p_org: o.id, p_titre: L.titre, p_lignes: L.lignes, p_parution: L.parution, p_brief: x.t + (quand ? `, ${quand}.` : ".") });
+    if (error) { console.error("espace_brief", error.message); hors.push(x.t + (quand ? `, ${quand}` : "")); } else if (o.statut === "active") seul(serveur("pilote", {}).then(() => serveur("notifier", { evenement: "depot", demande: idD }))); }
+  // les fichiers sont déjà dans son espace ; logo, charte et photos sont aussi rangés à portée des créations
+  const F: Record<string, any[]> = {}, pris = new Set(Object.values(av?.f ?? {}).flat().map((x: any) => x?.c)); let joint = 0;
+  for (const k of ["cal", "charte", "photos", "cours"]) { F[k] = liste(B.f?.[k], 40).map((x: any) => ({ n: net(x?.n, 120), c: String(x?.c ?? "") })).filter((x: any) => x.n && x.c.startsWith(o.id + "/") && !x.c.includes(".."));
+    if (p) for (const x of F[k].filter((x: any) => !pris.has(x.c)).slice(0, k === "photos" ? 12 : 8)) { const { data: d } = await sb.storage.from("fichiers").download(x.c); if (!d || d.size > 8e6) continue; const { error } = await sb.rpc("piece_ajouter", { p_projet: p.id, p_genre: "jointe", p_nom: (k === "charte" ? "Charte, " : k === "cal" ? "Calendrier, " : k === "cours" ? "Déjà en cours, " : "Photo, ") + x.n, p_mime: d.type || "application/octet-stream", p_b64: enB64(new Uint8Array(await d.arrayBuffer())), p_ordre: 0 }); if (!error) joint++; else console.error("brief fichier", error.message); } }
+  const can = liste(B.can, 12).map(String).filter((c: string) => CANB[c]), pub = B.pub === "client" ? "client" : B.pub === "fill" || rel ? "fill" : "", info = liste(B.info, 12).map((x: any) => ({ s: net(x?.s, 80), n: net(x?.n, 160) })).filter((x: any) => x.n);
+  const G = { jour, moi, qui: moi ? "" : qui, mail: moi ? "" : mail, info, dates, cours: net(B.cours, 4000), att: liste(B.att, 12).map((x: any) => net(x, 80)).filter(Boolean), attx: net(B.attx, 2000), can, pub, hab: net(B.hab, 3000), f: F, vu: {}, fin: rel && p && jour ? (await sb.rpc("relais_etat", { p_projet: p.id })).data?.fin ?? null : null, le: new Date().toISOString() };
+  const C: Record<string, string> = { ...(G.att.length || G.attx ? { "Vos attentes": [G.att.join(", "), G.attx].filter(Boolean).join(". ") } : {}), ...(can.length ? { "Vos canaux": can.map((c: string) => CANB[c]).join(", ") } : {}), ...(!rel && pub ? { "Qui publie": pub === "fill" ? "Fill" : "Vous" } : {}), "Qui valide": moi ? [q.nom, p?.fonction].filter(Boolean).join(", ") : `${qui}, ${mail}` };
+  for (const x of info) C[x.s ? "Pour une précision, " + x.s.charAt(0).toLowerCase() + x.s.slice(1) : "Pour une précision"] = x.n; if (G.cours) C["Déjà en cours"] = G.cours; if (G.hab) C["Vos habitudes"] = G.hab;
+  if (rel && p && jour) { await suivre(p, { cadrage: C, debut: jour, brief_relais: { jour, moi, qui, tel: mail, hab: G.hab, le: G.le } }); G.fin = (await sb.rpc("relais_etat", { p_projet: p.id })).data?.fin ?? null; } else if (p) await suivre(p, { cadrage: C });
+  const { error: e1 } = await sb.from("organisation").update({ brief: G, valideur: moi ? null : { nom: qui, email: mail } }).eq("id", o.id); if (e1) throw new Error(e1.message);
+  if (rel && !can.length) { /* les canaux d'un relais se déclarent en ouvrant les comptes */ } else await sb.rpc("brief_canaux", { p_org: o.id, p_can: can, p_pub: pub, p_par: q.id });
+  if (p) { await annuler(p, "rappel_cadrage%"); if (rel) { await annuler(p, "relais_visio"); if (!av || av.jour !== jour) { await annuler(p, "relais_pret"); await prevoir(p, "relais_pret"); } }
+    const nb = n0.length - hors.length, paye = f.has("acompte"), suite = rel ? ` Premier jour ${jourFr(jour!)}.` : o.statut === "active" ? "" : o.type === "collectivite" ? " Vérifie son accord, puis crédite ses premières unités dans Hors-champ : il les attend au prochain jour ouvré." : paye ? " Ses unités sont créditées." : " Ses unités partent dès son règlement.";
+    await noter(p, "cadrage", "client", `${av ? "Brief mis à jour" : "Brief reçu"}.${suite}${nb ? ` ${nb} demande${nb > 1 ? "s" : ""} notée${nb > 1 ? "s" : ""}.` : ""}${joint ? ` ${joint} fichier${joint > 1 ? "s" : ""} joint${joint > 1 ? "s" : ""}.` : ""}${hors.length ? " Certaines dépassent ses unités : à chiffrer." : ""}`, { message: [...Object.entries(C).map(([k, v]) => `${k} : ${v}`), ...n0.map((x: any) => `Ce qui arrive : ${x.t}${x.d ? ", " + jourFr(x.d) : ""}`), ...hors.map((x) => `À chiffrer : ${x}`)].join("\n") }); }
+  return json({ ok: true, hors: hors.length });
 }
 async function relaisVu(p: P, passation = false) {
   await ouvrirRelais(p).catch((e) => console.error("espace relais", e));
@@ -251,7 +294,7 @@ async function relaisVu(p: P, passation = false) {
   const C = cheminsDe(V), signes: Record<string, string> = {}, st = sb.storage.from("fichiers");
   if (C.v.length) for (const x of (await st.createSignedUrls(C.v, 6 * 3600)).data ?? []) if (x.signedUrl && x.path) signes[x.path] = x.signedUrl;
   await Promise.all(C.d.slice(0, 80).map(async ([c, nom]: any) => { const { data } = await st.createSignedUrl(c, 6 * 3600, { download: nom }); if (data?.signedUrl) signes["dl:" + c] = data.signedUrl; }));
-  return vueRelais(p, V, { signes, passation, faits: f, joints: f.has("prise") ? [] : await joints(p.id) });
+  return { ...vueRelais(p, V, { signes, passation, faits: f, joints: f.has("prise") ? [] : await joints(p.id) }), ...(passation ? {} : { espace: lienEspace(p) }) };
 }
 async function relaisAgir(p: P, b: any, req: Request) {
   if (p.proc !== "relais" || !p.suivi?.accord) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
@@ -308,6 +351,7 @@ async function page(req: Request, b: any) {
   const { data: p } = await sb.from("projet").select("*").eq("jeton", jeton).maybeSingle();
   if (!p && b.action === "relais") { const { data: q } = await sb.from("projet").select("*").eq("suivi->>passation", jeton).maybeSingle(); if (q?.proc === "relais" && q.statut !== "perdu") return json(await relaisVu(q, true)); }
   if (!p || p.statut === "perdu") return json({ erreur: "Ce projet n'est plus en ligne. Écrivez à contact@studioes.fr." }, 404);
+  if (b.action === "entrer") return await entrer(p);
   if (/^relais/.test(String(b.action ?? ""))) return await relaisAgir(p, b, req);
   const f = await faits(p.id), action = String(b.action ?? "lire");
   const rendre = async () => { const { data: q } = await sb.from("projet").select("*").eq("id", p.id).single(); return json(await vue(q, await faits(p.id))); };
@@ -380,6 +424,7 @@ async function page(req: Request, b: any) {
     const fac = mode === "virement" ? await emettre(p, p.marque === "fill" ? "commande" : "acompte").catch((e) => { console.error("facture", e); return null; }) : null;
     await noter(p, "accord", "client", mode === "virement" ? `Devis accepté par ${nom}, virement de ${eur(acompteDe(p))} attendu.${fac ? ` Facture ${fac.num} jointe à son mail.` : " Sa facture part dès que ton RIB est saisi."}` : mode === "bon" ? `Devis signé ou bon de commande déposé : ${prixDe(p)}.` : `Commande signée en ligne par ${nom} : ${prixDe(p)}.`);
     if (fac) await noter(p, "facture_a", "auto", `Facture ${fac.num} émise, ${eur(fac.montant)}, avec ton RIB.`, {}, false);
+    if (enEspace(p)) await ouvrirRelais(p).catch((e) => console.error("espace", e));
     if (p.proc === "relais") { if (mode === "virement") await prevoir(p, "virement"); await prevoir(p, "relais_ouvert"); await prevoir(p, "relais_visio", 2); return rendre(); }
     await prevoir(p, mode === "virement" ? "virement" : "confirme"); await prevoir(p, "rappel_cadrage1", 3); await prevoir(p, "rappel_cadrage2", 8);
     return rendre();
@@ -550,6 +595,8 @@ async function tournee() {
     if (auj > V.fin) { const { data: apres } = await sb.rpc("ajouter_ouvres", { j: plusJours(V.fin, 29), n: 1 }); await sb.from("projet_mail").insert({ projet_id: p.id, cle: "relais_apres", prevu: `${apres}T08:17:00Z` }); await noter(p, "livraison", "auto", "Relais terminé. Sa page est devenue le dossier de passation. Il te reste à retirer Fill de ses comptes."); continue; }
     if (sem === 5 && heure >= 14 && heure < 18 && p.suivi.point_le !== auj && V.debut < plusJours(auj, -1) && J >= 0) { await suivre(p, { point_le: auj }); await sb.from("projet_mail").insert({ projet_id: p.id, cle: "relais_point", prevu: new Date().toISOString(), corps: { point: R.point, fin: V.fin, bientot: R.moment === "fin", dernier: J <= 3 } }); }
   } catch (e) { console.error("relais", p.id, e); }
+  // une formule à l'année signée : son espace s'ouvre sans attendre qu'il touche le lien
+  for (const p of (act ?? []).filter((x: any) => x.proc === "fill" && x.suivi?.accord && !x.champs?.organisation && enEspace(x)) as any[]) try { await ouvrirRelais(p); } catch (e) { console.error("espace", p.id, e); if (!p.projet_evenement.some((y: any) => y.cle === "erreur")) await noter(p, "erreur", "auto", "Son espace ne s'est pas ouvert : " + net((e as Error).message, 160) + "."); }
   // la fin d'un relais ou d'un abonnement : deux semaines avant, puis le jour même
   try { const { data: fins } = await sb.rpc("contrats_fins");
     for (const x of (fins ?? []) as any[]) { const p = (act ?? []).find((y: any) => y.id === x.projet), a = (k: string) => (p?.projet_evenement ?? []).some((y: any) => y.cle === k && Date.parse(y.le) > Date.parse(x.fin) - 20 * 864e5), J = Math.round((Date.parse(x.fin) - Date.parse(auj)) / 864e5); if (!p || x.relais && a("livraison")) continue;
@@ -599,7 +646,9 @@ async function tournee() {
   return bilan;
 }
 
-Deno.serve(async (req) => {
+// deux sites appellent cette fonction : la page des devis et l'espace Fill
+Deno.serve(async (req) => { const r = await servir(req), o = req.headers.get("Origin") ?? ""; if (o !== ORIGINE_FILL) return r; const h = new Headers(r.headers); h.set("Access-Control-Allow-Origin", o); h.set("Access-Control-Allow-Headers", "content-type, authorization, apikey, x-client-info"); return new Response(r.body, { status: r.status, headers: h }); });
+async function servir(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
     const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
@@ -622,10 +671,11 @@ Deno.serve(async (req) => {
       if (/_suivi$/.test(b.action)) { const { data: p } = /^[0-9a-f-]{36}$/.test(String(b.projet ?? "")) ? await sb.from("projet").select("*").eq("id", b.projet).maybeSingle() : { data: null }; if (!p) return json({ erreur: "Fiche introuvable" }, 404); await (b.action === "finir_suivi" ? arreterSuivi(p, "toi", b.fin) : garderSuivi(p, "toi")); return json({ ok: true }); }
       if (b.action === "facturer_fill") return json({ jointes: /^[0-9a-f-]{36}$/.test(String(b.organisation ?? "")) ? await facturerFill(b.organisation, true) : [] });
       return json(b.action === "relever" ? await (await import("./courrier.ts")).relever(sb, CLE) : b.action === "prelevement" ? await prelevement(b) : await tournee()); }
-    if ((req.headers.get("Origin") ?? "") !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
+    const org = req.headers.get("Origin") ?? ""; if (org === ORIGINE_FILL) { if (b.action === "espace_brief") return await espaceBrief(req, b); if (b.action !== "entrer") return json({ erreur: "Action inconnue" }, 400); }
+    else if (org !== ORIGINE) return json({ erreur: "Origine non autorisée" }, 403);
     if (b.action === "dossier") return await depuisDossier(b);
     // juste après la signature d'un relais dans son dossier : l'adresse de sa page
     if (b.action === "commande") { const { data: q } = await sb.from("projet").select("jeton, cree, suivi").eq("ref", "commande:" + net(b.reference, 60)).maybeSingle(); return q && b.empreinte && q.suivi?.accord?.empreinte === b.empreinte && Date.now() - Date.parse(q.cree) < 36e5 ? json({ jeton: q.jeton }) : json({ erreur: "Commande introuvable" }, 404); }
     return await page(req, b);
   } catch (e) { console.error(e); return json({ erreur: "Le service ne répond pas pour le moment. Réessayez dans un instant." }, 500); }
-});
+}

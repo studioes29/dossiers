@@ -124,7 +124,7 @@
         function retour(r){ y.textContent = ""; titre(y, "Votre accord", "en ligne ou sur papier"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
         w.addEventListener("submit", function(ev){ ev.preventDefault(); if(!w.elements.cgv.checked) return erreur(w, {erreur:"Cochez la case pour accepter le devis et les conditions générales.", champ:"cgv"}); v.cgv = true; if(part) v.anticipe = w.elements.anticipe.checked;
           var go = function(){ if(!api) return; bt.disabled = true; bt.classList.add("att"); var rate = function(r){ bt.disabled = false; bt.classList.remove("att"); if(r && r.champ && f.elements[r.champ]) retour(r); else erreur(w, r || {}); };
-            api(v).then(function(r){ if(r.erreur) return rate(r); if(r.url) return void (location.href = r.url); r.signe = 1; rendre(racine, r, api); scrollTo(0, 0); }, function(){ rate(); }); }, fi = f.elements.fichier && f.elements.fichier.files[0];
+            api(v).then(function(r){ if(r.erreur) return rate(r); if(r.url) return void (location.href = r.url); if(r.espace) return void (location.href = r.espace); r.signe = 1; rendre(racine, r, api); scrollTo(0, 0); }, function(){ rate(); }); }, fi = f.elements.fichier && f.elements.fichier.files[0];
           if(!fi) return go(); if(fi.size > 6e6) return retour({erreur:"Le fichier dépasse 6 Mo.", champ:"fichier"});
           var rd = new FileReader(); rd.onload = function(){ v.fichier = {nom:fi.name, contenu:String(rd.result).split(",")[1]}; go(); }; rd.readAsDataURL(fi); });
         y.scrollIntoView({block:"start"});
