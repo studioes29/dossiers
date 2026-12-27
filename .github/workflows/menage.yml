@@ -1,0 +1,31 @@
+# Retire les anciens paquets de créations. « Run workflow » : les 20 branches d'essai validées. Chaque nuit : les versions remplacées (voir outils/branches.py).
+name: Ménage des anciennes créations
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: menage
+  cancel-in-progress: false
+
+jobs:
+  menage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lire les branches, sans télécharger leurs fichiers
+        run: git clone -q --no-checkout --filter=blob:none "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" depot
+      - name: Retirer
+        working-directory: depot
+        run: |
+          set -eu
+          git show origin/main:outils/branches.py > ../branches.py
+          noms=$(python3 ../branches.py ${{ github.event_name == 'workflow_dispatch' && 'liste' || 'nuit' }})
+          if [ -z "$noms" ]; then echo "Rien à retirer."; exit 0; fi
+          for n in $noms; do case "$n" in main|modeles) echo "refusé : $n"; exit 1;; esac; done
+          git push -q origin --delete $noms
+          echo "Retirées :"; echo "$noms"

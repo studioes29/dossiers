@@ -49,7 +49,6 @@ begin
   delete from demande_vue where demande_id in (select id from demande where organisation_id = p_org);
   delete from acces_compte where organisation_id = p_org;
   delete from journal where organisation_id = p_org;
-  update creation set dossier = null where demande_id in (select id from demande where organisation_id = p_org);
   update historique set par = null, detail = null where organisation_id = p_org;
   update demande set auteur_id = null, brief = '' where organisation_id = p_org;
   update commande set auteur_id = null where organisation_id = p_org;
