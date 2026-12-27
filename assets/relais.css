@@ -75,3 +75,5 @@
 .ps{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.ps button{min-height:250px;padding:26px}.ps b{font-size:32px}
 .vd{padding-top:66px}.auj b{font-size:26px}.auj small{font-size:20px}
 }
+
+html{-webkit-tap-highlight-color:transparent}

@@ -19,3 +19,5 @@ html{transition:background-color .3s}.ouv{position:fixed;inset:0;z-index:5;displ
 .entre>.pj-s{animation:ouv-m .6s cubic-bezier(.2,.8,.2,1) .13s both}.entre>.pj-s:nth-child(2){animation-delay:.19s}.entre>.pj-s:nth-child(n+3){animation-delay:.25s}@keyframes ouv-m{from{transform:translateY(34px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.ouv .t1,.ouv .t2,.ouv .s,.entre>.pj-s{animation:none}.ouv .t1,.ouv .t2{stroke-dasharray:none}}
 @media print{.ouv{display:none}}
+
+html{-webkit-tap-highlight-color:transparent}

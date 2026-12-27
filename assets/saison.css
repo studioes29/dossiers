@@ -617,3 +617,5 @@ html:has(.sheet.on) .bulle{opacity:0!important;pointer-events:none!important;tra
 .fr{position:relative;overflow:hidden;border-radius:6px;container-type:inline-size;box-shadow:0 30px 60px -30px #000}
 .fr img{display:block;width:100%;height:100%;object-fit:cover}
 html:not(.pret) main,html:not(.pret) .ftn{visibility:hidden}
+
+html{-webkit-tap-highlight-color:transparent}

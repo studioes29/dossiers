@@ -136,3 +136,5 @@ footer{padding:28px 26px 40px}}
 html{overflow-x:clip}main{overflow-x:clip}.vu small{font-size:max(13px,.56em)}
 
 .pret-non main>*,.pret-non footer{visibility:hidden}.att{position:fixed;inset:0;display:grid;place-items:center;color:var(--beige);font:italic 300 24px/1.3 var(--u);text-align:center;padding:30px}
+
+html{-webkit-tap-highlight-color:transparent}
