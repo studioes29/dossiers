@@ -1,0 +1,302 @@
+{
+ "lieu": "La Drisse",
+ "periode": "janvier à juin 2027",
+ "edition": "Remis le 4 janvier 2027",
+ "fonds": [
+  "#EFE3CC",
+  "#F5F0E6",
+  "#7DB8E8"
+ ],
+ "couleurs": [
+  "#141414",
+  "#EC4A2C",
+  "#3FA37C",
+  "#F39BB9",
+  "#7DB8E8",
+  "#F6BC1C",
+  "#EFE3CC"
+ ],
+ "regle": {
+  "titre": "Une étiquette, une couleur",
+  "suite": "la règle de toute la saison",
+  "image": "i/caverne-affiche.jpg",
+  "reperes": [
+   [
+    -1,
+    17
+   ],
+   [
+    102,
+    40
+   ],
+   [
+    -1,
+    76
+   ],
+   [
+    104,
+    94
+   ]
+  ],
+  "points": [
+   [
+    "La date, sur une étiquette",
+    "Accrochée en haut à gauche, comme à un portant. C'est elle que l'on cherche en premier."
+   ],
+   [
+    "Une couleur par soirée",
+    "La photo passe en deux tons : le noir et une seule des six couleurs de la salle."
+   ],
+   [
+    "Le titre, en très grand",
+    "Il occupe toute la largeur. On le lit depuis le trottoir d'en face."
+   ],
+   [
+    "Votre logo, toujours au même endroit",
+    "En bas à droite, sur chaque format."
+   ]
+  ],
+  "police": [
+   "Ar",
+   "Archivo",
+   "Titres et chiffres, élargis ou resserrés à la largeur de la ligne"
+  ]
+ },
+ "dates": [
+  {
+   "t": "Radio Caverne",
+   "d": "2027-01-15",
+   "h": "20 h 30",
+   "g": "Concert",
+   "fond": "#EC4A2C",
+   "affiche": "i/caverne-affiche.jpg",
+   "post": "i/caverne-post.jpg",
+   "story": "i/caverne-story.jpg",
+   "ecran": "i/caverne-ecran.jpg",
+   "banniere": "i/caverne-banniere.jpg",
+   "p": "Trio électrique",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "La chaise vide",
+   "d": "2027-01-30",
+   "h": "20 h 30",
+   "g": "Théâtre",
+   "fond": "#3FA37C",
+   "affiche": "i/chaise-affiche.jpg",
+   "post": "i/chaise-post.jpg",
+   "story": "i/chaise-story.jpg",
+   "ecran": "i/chaise-ecran.jpg",
+   "banniere": "i/chaise-banniere.jpg",
+   "p": "Compagnie du Môle",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "Contretemps",
+   "d": "2027-02-12",
+   "h": "20 h 30",
+   "g": "Danse",
+   "fond": "#F39BB9",
+   "affiche": "i/contretemps-affiche.jpg",
+   "post": "i/contretemps-post.jpg",
+   "story": "i/contretemps-story.jpg",
+   "ecran": "i/contretemps-ecran.jpg",
+   "banniere": "i/contretemps-banniere.jpg",
+   "p": "Solo pour une robe",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "À un fil",
+   "d": "2027-02-24",
+   "h": "15 h",
+   "g": "Marionnettes",
+   "fond": "#7DB8E8",
+   "affiche": "i/fil-affiche.jpg",
+   "post": "i/fil-post.jpg",
+   "story": "i/fil-story.jpg",
+   "ecran": "i/fil-ecran.jpg",
+   "banniere": "i/fil-banniere.jpg",
+   "p": "Dès 4 ans",
+   "ta": "6 €"
+  },
+  {
+   "t": "Archet",
+   "d": "2027-03-13",
+   "h": "20 h 30",
+   "g": "Musique",
+   "fond": "#EC4A2C",
+   "affiche": "i/archet-affiche.jpg",
+   "post": "i/archet-post.jpg",
+   "story": "i/archet-story.jpg",
+   "ecran": "i/archet-ecran.jpg",
+   "banniere": "i/archet-banniere.jpg",
+   "p": "Suites pour violoncelle",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "Muet",
+   "d": "2027-03-26",
+   "h": "20 h 30",
+   "g": "Ciné-concert",
+   "fond": "#EFE3CC",
+   "affiche": "i/muet-affiche.jpg",
+   "post": "i/muet-post.jpg",
+   "story": "i/muet-story.jpg",
+   "ecran": "i/muet-ecran.jpg",
+   "banniere": "i/muet-banniere.jpg",
+   "p": "Trois films, un piano",
+   "ta": "9 €"
+  },
+  {
+   "t": "À bout de bras",
+   "d": "2027-04-10",
+   "h": "20 h",
+   "g": "Cirque",
+   "fond": "#F6BC1C",
+   "affiche": "i/bras-affiche.jpg",
+   "post": "i/bras-post.jpg",
+   "story": "i/bras-story.jpg",
+   "ecran": "i/bras-ecran.jpg",
+   "banniere": "i/bras-banniere.jpg",
+   "p": "Tissu aérien",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "Micro ouvert",
+   "d": "2027-04-25",
+   "h": "17 h",
+   "g": "Humour",
+   "fond": "#3FA37C",
+   "affiche": "i/micro-affiche.jpg",
+   "post": "i/micro-post.jpg",
+   "story": "i/micro-story.jpg",
+   "ecran": "i/micro-ecran.jpg",
+   "banniere": "i/micro-banniere.jpg",
+   "p": "Scène partagée",
+   "ta": "Entrée libre"
+  },
+  {
+   "t": "Dernier round",
+   "d": "2027-05-21",
+   "h": "20 h 30",
+   "g": "Théâtre physique",
+   "fond": "#F39BB9",
+   "affiche": "i/round-affiche.jpg",
+   "post": "i/round-post.jpg",
+   "story": "i/round-story.jpg",
+   "ecran": "i/round-ecran.jpg",
+   "banniere": "i/round-banniere.jpg",
+   "p": "Un corps, une corde",
+   "ta": "14 €, 9 €"
+  },
+  {
+   "t": "La nuit courte",
+   "d": "2027-06-12",
+   "h": "22 h",
+   "g": "Cirque",
+   "fond": "#F6BC1C",
+   "affiche": "i/nuit-affiche.jpg",
+   "post": "i/nuit-post.jpg",
+   "story": "i/nuit-story.jpg",
+   "ecran": "i/nuit-ecran.jpg",
+   "banniere": "i/nuit-banniere.jpg",
+   "p": "En plein air, sur le quai",
+   "ta": "Entrée libre"
+  }
+ ],
+ "fichiers": {
+  "lignes": [
+   [
+    "Affiche",
+    "A3, PDF",
+    "Pour l'imprimeur : fonds perdus et traits de coupe"
+   ],
+   [
+    "Publication",
+    "1080 × 1350 px",
+    "Instagram et Facebook"
+   ],
+   [
+    "Story",
+    "1080 × 1920 px",
+    "Le haut et le bas restent libres pour les boutons"
+   ],
+   [
+    "Bannière",
+    "1500 × 500 px",
+    "Votre site et la billetterie"
+   ],
+   [
+    "Écran du hall",
+    "1920 × 1080 px",
+    "Télévision ou écran d'accueil"
+   ],
+   [
+    "Dossiers",
+    "Un par date",
+    "Rangés dans l'ordre du calendrier, sur votre page"
+   ]
+  ],
+  "gabarit": "i/gabarit.jpg",
+  "titre": "Vos gabarits",
+  "texte": "Les cinq formats, vides et modifiables, avec leurs repères."
+ },
+ "signature": {
+  "pour": "La Drisse, programmation",
+  "quoi": "Dix dates, cinq formats chacune, et les gabarits de la saison"
+ },
+ "suite": {
+  "titre": "La saison 2027-2028",
+  "suite": "commence au printemps",
+  "fond": "#F6BC1C",
+  "etapes": [
+   [
+    "Avril",
+    "Vous déposez votre programme, même provisoire"
+   ],
+   [
+    "Mai",
+    "Une première date, dans votre habillage"
+   ],
+   [
+    "Juin",
+    "Toute la saison, à relire et à signer"
+   ]
+  ]
+ },
+ "css": "@font-face{font-family:Ar;font-weight:100 900;font-stretch:62% 125%;src:url(@R/archivo.woff2)}",
+ "couverture": {
+  "grand": "i/bras-affiche.jpg",
+  "autres": [
+   "i/caverne-affiche.jpg",
+   "i/round-affiche.jpg"
+  ],
+  "tel": "i/micro-story.jpg",
+  "ecran": "i/fil-ecran.jpg"
+ },
+ "version": 1,
+ "remis": "Remis le 4 janvier 2027",
+ "delai": "mardi 12 janvier",
+ "page": "dossiers.studioes.fr/projet",
+ "idee": {
+  "titre": "Une drisse",
+  "suite": "et dix dates accrochées",
+  "texte": [
+   "Une drisse sert à hisser une voile ou un pavillon. Ici, elle porte les dates : un fil descend du haut de l'affiche et tient une étiquette.",
+   "On cherche d'abord le jour. Il est donc toujours au même endroit, sur l'affiche comme sur le téléphone.",
+   "Derrière, une photo en deux tons. Six couleurs reviennent d'un mois à l'autre, et la saison se reconnaît avant même d'être lue."
+  ],
+  "detail": [
+   0.053,
+   0,
+   0.29,
+   0.29
+  ]
+ },
+ "police2": [
+  "It",
+  "Inter Tight",
+  "Dates, horaires, tarifs, noms de compagnies"
+ ],
+ "livre": "2027-01-08"
+}

@@ -12,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import * as PDF from "npm:pdf-lib@1.17.1";
 import fontkit from "npm:@pdf-lib/fontkit@1.1.1";
 import { devisPdf } from "./devis-pdf.js";
+import { signerPdf } from "./signe-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { identifiant } from "./identifiants.ts";
@@ -36,6 +37,18 @@ const courte = (h: unknown) => h ? String(h).slice(0, 16).toUpperCase().replace(
 
 const enB64 = (o: Uint8Array) => { let t = ""; for (let i = 0; i < o.length; i += 8192) t += String.fromCharCode(...o.subarray(i, i + 8192)); return btoa(t); };
 const pdfDe = async (p: P) => { const r = await devisPdf(p, PDF, (fontkit as any).default ?? fontkit); return { nom: r.nom, contenu: enB64(r.octets) }; };
+
+// le bon à tirer en PDF : la pièce préparée avec la version reçoit le nom et la date à la première lecture qui suit la signature
+const signerBat = async (x: any) => { if (x?.livrable !== "bat-signe" || !x.chemin) return x;
+  const { data: p } = await sb.from("projet").select("suivi").eq("id", x.projet_id).maybeSingle(), v = (p?.suivi?.versions ?? []).filter((q: any) => q.etape === "bat").at(-1); if (v?.reponse !== "ok") return x;
+  const { data: f } = await sb.storage.from("fichiers").download(x.chemin); if (!f) return x;
+  const o = await signerPdf(new Uint8Array(await f.arrayBuffer()), { nom: v.par || p!.suivi?.accord?.nom || "", le: v.repondu_le }, PDF, (fontkit as any).default ?? fontkit), chemin = x.chemin.replace(/[^/]+$/, "signe/bon-a-tirer-signe.pdf");
+  const { error } = await sb.storage.from("fichiers").upload(chemin, o, { contentType: "application/pdf", upsert: true }); if (error) throw new Error(error.message);
+  await sb.from("hc_piece").update({ chemin, livrable: "bat-fini", taille: o.length }).eq("id", x.id); return { ...x, chemin, livrable: "bat-fini", taille: o.length }; };
+// joint au mail quand il passe partout ; au-delà de 9 Mo, le lien de la page suffit
+const batJoint = async (p: P) => { const v = (p.suivi?.versions ?? []).filter((q: any) => q.etape === "bat").at(-1), i = /[?&]i=([0-9a-f-]{36})/.exec(String(v?.lien ?? ""))?.[1]; if (!i) return null;
+  const { data } = await sb.from("hc_piece").select("id, projet_id, mime, livrable, chemin, taille").eq("id", i).eq("projet_id", p.id).maybeSingle(), x = await signerBat(data); if (x?.mime !== "application/pdf" || !x.chemin || Number(x.taille) > 9e6) return null;
+  const { data: f } = await sb.storage.from("fichiers").download(x.chemin); return f ? { name: `Bon à tirer ${v.reponse === "ok" ? "signé" : "à relire"}, ${String(p.structure ?? "votre saison").replace(/[\\/:*?"<>|]/g, " ")}.pdf`, content: enB64(new Uint8Array(await f.arrayBuffer())) } : null; };
 
 const noter = (p: P, cle: string, qui: string, texte: string, detail: unknown = {}, alerte = true) => sb.rpc("projet_noter", { p: p.id, p_cle: cle, p_qui: qui, p_texte: texte, p_detail: detail, p_alerte: alerte });
 const faits = async (id: string) => new Set(((await sb.from("projet_evenement").select("cle").eq("projet_id", id)).data ?? []).map((x: any) => x.cle));
@@ -357,10 +370,10 @@ async function page(req: Request, b: any) {
   }
   if (action === "relire") {
     const V = [...(p.suivi?.versions ?? [])], i = V.findIndex((x: any) => x.id === b.version); if (i < 0 || i !== V.length - 1) return json({ erreur: "Une version plus récente est en ligne : rechargez la page." }, 409);
-    const ok = b.reponse === "ok", brut = net(b.remarque, 6000), points = (ok || !Array.isArray(b.points) ? [] : b.points).slice(0, 40).map((q: any) => ({ i: Math.max(0, Math.min(99, Math.round(Number(q?.i) || 0))), x: Math.max(0, Math.min(100, Number(q?.x) || 0)), y: Math.max(0, Math.min(100, Number(q?.y) || 0)), t: net(q?.t, 600) })).filter((q: any) => q.t);
+    const ok = b.reponse === "ok", brut = net(b.remarque, 6000), signe = ok && enDates(p) && V[i].etape === "bat" ? net(b.nom, 80) || p.suivi?.accord?.nom || p.contact : "", points = (ok || !Array.isArray(b.points) ? [] : b.points).slice(0, 40).map((q: any) => ({ i: Math.max(0, Math.min(99, Math.round(Number(q?.i) || 0))), x: Math.max(0, Math.min(100, Number(q?.x) || 0)), y: Math.max(0, Math.min(100, Number(q?.y) || 0)), t: net(q?.t, 600) })).filter((q: any) => q.t);
     const pages = (V[i].imgs ?? []).length > 1, remarque = [...points.map((q: any, n: number) => `${n + 1}. ${pages ? `${enDates(p) && V[i].noms?.[q.i] || `Page ${q.i + 1}`} : ` : ""}${q.t}`), brut].filter(Boolean).join("\n"); if (!ok && remarque.length < 3) return json({ erreur: (V[i].imgs ?? []).length || V[i].img ? "Touchez l'image là où quelque chose doit changer, ou écrivez une remarque." : "Écrivez ce qui doit changer." }, 400);
-    V[i] = { ...V[i], reponse: ok ? "ok" : "corriger", remarque, ...(points.length ? { points } : {}), repondu_le: new Date().toISOString() }; await suivre(p, { versions: V }); await annuler(p, "rappel_version%");
-    await noter(p, ok ? (V[i].etape ? V[i].etape + "_ok" : "version_ok") : "corrections", "client", ok ? `« ${V[i].t} » : d'accord.` : `« ${V[i].t} » : corrections demandées.`, remarque ? { message: remarque } : {}); return rendre();
+    V[i] = { ...V[i], reponse: ok ? "ok" : "corriger", remarque, ...(points.length ? { points } : {}), ...(signe ? { par: signe } : {}), repondu_le: new Date().toISOString() }; await suivre(p, { versions: V }); await annuler(p, "rappel_version%");
+    await noter(p, ok ? (V[i].etape ? V[i].etape + "_ok" : "version_ok") : "corrections", "client", ok ? signe ? `Bon à tirer signé par ${signe}.` : `« ${V[i].t} » : d'accord.` : `« ${V[i].t} » : corrections demandées.`, remarque ? { message: remarque } : {}); return rendre();
   }
   return json({ erreur: "Action inconnue" }, 400);
 }
@@ -489,6 +502,7 @@ async function tournee() {
     await facturesDe(p); if (m.cle === "virement" && !p.factures.length) p.sans_rib = true;
     const c = mailDe(m.cle, p)!, nom = p.marque === "fill" ? "Fill" : "Studio ES";
     let jointe: any[] = []; if (/^(confirme|virement)$/.test(m.cle) && p.suivi?.accord?.nom && p.suivi.accord.mode !== "bon") try { const d = await pdfDe(p); jointe = [{ name: d.nom, content: d.contenu }]; } catch (e) { console.error("devis joint", e); }
+    if (enDates(p) && (m.cle === "livraison" || m.cle === "version" && p.suivi?.versions?.at(-1)?.etape === "bat")) try { const d = await batJoint(p); if (d) jointe.push(d); } catch (e) { console.error("bon à tirer joint", e); }
     const Q: Record<string, string[]> = { virement: ["acompte", "commande"], confirme: p.suivi?.accord?.mode === "virement" ? [] : ["acompte", "commande", "echeance"], facture_a: ["acompte", "commande", "echeance"], facture: p.type_client === "public" ? [] : ["solde"], rappel_facture: ["solde", "total", "commande"], facture_mois: ["echeance", "suivi"], suivi: ["suivi"] };
     const fj = m.corps?.fac ? { id: m.corps.fac.id } : [...p.factures].reverse().find((x: any) => (Q[m.cle] ?? []).includes(x.quoi)); if (fj) try { const d = await pdfFacture(fj.id); jointe.push({ name: d.nom, content: d.contenu }); } catch (e) { console.error("facture jointe", e); if (/^facture|^fill_facture/.test(m.cle)) { await sb.from("projet_mail").update({ statut: "prevu" }).eq("id", m.id); continue; } }
     const r = await envoyerSmtp({ sender: { name: nom, email: EWEN }, to: [{ email: m.corps?.fac?.email ?? p.email, name: m.corps?.fac?.contact ?? p.contact ?? undefined }], replyTo: { email: "contact@studioes.fr", name: `Ewen Soupault, ${nom}` }, headers: { "Message-ID": await identifiant(CLE, "m", m.id), ...(m.repond ? { "In-Reply-To": m.repond, References: m.repond } : {}) }, subject: (p.essai && !p.suivi?.message?.re ? "[Essai] " : "") + c.objet, htmlContent: c.html, ...(jointe.length ? { attachment: jointe } : {}) });
@@ -504,7 +518,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method === "GET") { // une page ou une photo déposée pour un client : l'adresse ne se devine pas
     const i = new URL(req.url).searchParams.get("i") ?? "", tele = new URL(req.url).searchParams.has("t"); if (!/^[0-9a-f-]{36}$/.test(i)) return new Response("Introuvable", { status: 404 });
-    const { data: x } = await sb.from("hc_piece").select("nom, mime, octets, mini, chemin").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null),and(genre.eq.apercu,projet_id.not.is.null),chemin.not.is.null").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    const { data: x } = await sb.from("hc_piece").select("id, projet_id, livrable, nom, mime, octets, mini, chemin").eq("id", i).or("genre.in.(version,soir),and(genre.eq.jointe,projet_id.not.is.null),and(genre.eq.apercu,projet_id.not.is.null),chemin.not.is.null").maybeSingle(); if (!x) return new Response("Introuvable", { status: 404 });
+    if (x.livrable === "bat-signe") try { Object.assign(x, await signerBat(x)); } catch (e) { console.error("bon à tirer signé", e); return new Response("Votre bon à tirer signé se prépare. Réessayez dans un instant.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }); }
     if (x.chemin) { // un gros fichier : une adresse signée, valable une heure, à chaque ouverture
       const zip = !/pdf$/.test(x.mime), nomF = `${String(x.nom).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}${/\.[a-z0-9]{2,4}$/i.exec(x.chemin)?.[0] ?? ""}`;
       const { data: l } = await sb.storage.from("fichiers").createSignedUrl(x.chemin, 3600, zip || tele ? { download: nomF } : undefined); if (!l?.signedUrl) return new Response("Introuvable", { status: 404 });
