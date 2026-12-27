@@ -1,0 +1,18 @@
+/* Écran d'ouverture de l'Espace Fill (repris du site public, où il n'est plus joué) : une fois par session, passable d'un appui. */
+html.intro,html.intro body{background:#E9E1FF;overflow:hidden}
+html.intro body>*:not(.intro-e){visibility:hidden}
+.intro-e{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;align-content:center;gap:clamp(18px,3vh,30px);padding:24px;background:#E9E1FF url(./entrer/i/t_doux.webp) 0 0/1024px;background-blend-mode:multiply;overflow:hidden;cursor:pointer;transition:opacity .38s ease}
+.intro-e.sort{opacity:0;pointer-events:none}
+.intro-l{position:relative;width:min(58vw,400px)}
+.intro-l svg{display:block;width:100%;height:auto;overflow:visible}
+.intro-l .lg-fi{fill:#1A1A1A;opacity:0;transform:translateY(40px);transition:opacity .5s ease .05s,transform .8s cubic-bezier(.34,1.4,.5,1) .05s}
+.intro-l .lg-ll path{stroke-dasharray:1 2;stroke-dashoffset:1}
+.intro-l .lg-l1{stroke:#B8A4FF}
+.intro-l .lg-l2{stroke:#FF8A6B}
+.intro-e.go .intro-l .lg-fi{opacity:1;transform:none}
+.intro-e.go .intro-l .lg-l1{animation:intro-logo .45s cubic-bezier(.55,0,.6,1) .3s forwards}
+.intro-e.go .intro-l .lg-l2{animation:intro-logo .65s cubic-bezier(.2,0,.15,1) .68s forwards}
+@keyframes intro-logo{to{stroke-dashoffset:0}}
+.intro-e.sort .intro-l{opacity:0;transform:translateY(-30px);transition:opacity .4s,transform .7s cubic-bezier(.65,0,.35,1)}
+/* en attendant les données */
+#app:has(>.att0){min-height:100vh;display:grid;place-items:center;background:#E9E1FF url(./entrer/i/t_doux.webp) 0 0/1024px;background-blend-mode:multiply}.att0{margin:0;font:italic 340 30px/1 Urbanist,"Avenir Next",sans-serif;letter-spacing:-.03em;color:#1A1A1A;opacity:0;animation:att0 .4s .5s forwards}@keyframes att0{to{opacity:1}}
