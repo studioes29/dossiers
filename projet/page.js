@@ -6,7 +6,7 @@
   function appel(corps){ return fetch(FN, {method:"POST", /* en texte : le navigateur n'a pas à demander l'autorisation avant, la page s'ouvre plus vite */ headers:{"Content-Type":"text/plain;charset=UTF-8"}, body:JSON.stringify(Object.assign({jeton:jeton, moi:moi}, corps))}).then(function(r){ return r.json(); }); }
   function api(corps){ return appel(corps).then(function(r){ if(!r.erreur && r.proc) r.jeton = jeton; return r; }); }
   /* le logo s'efface et la page monte à sa place, une seule fois */
-  function entrer(){ app.hidden = false; if(!ouv) return; var o = ouv; ouv = null; o.classList.add("part"); app.classList.add("entre"); setTimeout(function(){ o.remove(); app.classList.remove("entre"); }, 900); }
+  function entrer(sans){ app.hidden = false; if(!ouv) return; var o = ouv; ouv = null; o.classList.add("part"); if(!sans) app.classList.add("entre"); setTimeout(function(){ o.remove(); app.classList.remove("entre"); }, 900); }
   function mot(t, s){ app.className = "pj"; app.textContent = ""; var x = document.createElement("section"), h = document.createElement("h1"), e = document.createElement("em"); x.className = "pj-s pj-1"; h.textContent = t; e.textContent = s; h.appendChild(e); x.appendChild(h); app.appendChild(x); entrer(); }
   function ouvrir(n){
     var ses = q.get("paye") || "", sui = q.get("suivi") || "";
@@ -16,9 +16,9 @@
       if(sui && d.suivi.mensuel && !d.suivi.mensuel.actif && n < 6) return setTimeout(function(){ ouvrir(n + 1); }, 2000);
       if(ses || sui) history.replaceState(null, "", location.pathname + location.hash);
       /* Fill, une fois signé : tout se passe dans l'espace client. « ?lire » garde le devis signé consultable. */
-      if(d.espace && !moi && !q.has("lire")) return location.replace(d.espace + (q.has("m") ? ".question" : ""));
-      d.jeton = jeton; if(ses && d.suivi.paye) d.signe = 1; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.querySelector("meta[name=theme-color]").content = d.marque === "fill" ? "#EDE8DF" : "#141414"; try{ localStorage.setItem("pj-b-" + jeton, d.marque); }catch(e){} document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
-      PageProjet.rendre(app, d, api); entrer(); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z && app._aller && q.has("m")) app._aller("message"); else if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
+      var neuf = ses && d.suivi.paye || q.has("merci") && d.suivi.accord; if(d.espace && !moi && !q.has("lire") && !neuf) return location.replace(d.espace + (q.has("m") ? ".question" : ""));
+      d.jeton = jeton; if(neuf) d.signe = 1; document.documentElement.classList.toggle("fill", d.marque === "fill"); document.querySelector("meta[name=theme-color]").content = d.marque === "fill" ? "#EDE8DF" : "#141414"; try{ localStorage.setItem("pj-b-" + jeton, d.marque); }catch(e){} document.title = (d.structure ? d.structure + " · " : "") + (d.marque === "fill" ? "Fill" : "Studio ES");
+      PageProjet.rendre(app, d, api); entrer(neuf); if(q.has("suivi") || q.has("soir") || q.has("m")){ var z = document.getElementById(q.has("m") ? "message" : q.has("soir") ? "soir" : "suivi"); if(z && app._aller && q.has("m")) app._aller("message"); else if(z) z.scrollIntoView({block:q.has("m") ? "start" : "center"}); }
     }, function(){ mot("Un instant", "La page ne répond pas. Rechargez-la, ou écrivez à contact@studioes.fr."); });
   }
   /* le navigateur garde parfois une ancienne page une dizaine de minutes : si une plus récente existe, elle s'ouvre toute seule, une fois */

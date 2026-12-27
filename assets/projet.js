@@ -121,10 +121,10 @@
         w.appendChild(h("p", {c:"pj-er", role:"alert", hidden:true})); w.appendChild(bt);
         w.appendChild(h("p", {c:"pj-m"}, "Signer en ligne vaut signature du devis. Vous le recevez signé, par mail."));
         w.appendChild(h("button", {c:"pj-t", type:"button", onclick:function(){ retour(); }}, "Modifier"));
-        function retour(r){ y.textContent = ""; titre(y, "Votre accord", "en ligne ou sur papier"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
+        function retour(r){ y.textContent = ""; titre(y, "Votre accord", F && !pub ? "en ligne, en deux minutes" : "en ligne ou sur papier"); y.appendChild(f); if(r) erreur(f, r); else y.scrollIntoView({block:"start"}); }
         w.addEventListener("submit", function(ev){ ev.preventDefault(); if(!w.elements.cgv.checked) return erreur(w, {erreur:"Cochez la case pour accepter le devis et les conditions générales.", champ:"cgv"}); v.cgv = true; if(part) v.anticipe = w.elements.anticipe.checked;
           var go = function(){ if(!api) return; bt.disabled = true; bt.classList.add("att"); var rate = function(r){ bt.disabled = false; bt.classList.remove("att"); if(r && r.champ && f.elements[r.champ]) retour(r); else erreur(w, r || {}); };
-            api(v).then(function(r){ if(r.erreur) return rate(r); if(r.url) return void (location.href = r.url); if(r.espace) return void (location.href = r.espace); r.signe = 1; rendre(racine, r, api); scrollTo(0, 0); }, function(){ rate(); }); }, fi = f.elements.fichier && f.elements.fichier.files[0];
+            api(v).then(function(r){ if(r.erreur) return rate(r); if(r.url) return void (location.href = r.url); r.signe = 1; rendre(racine, r, api); scrollTo(0, 0); }, function(){ rate(); }); }, fi = f.elements.fichier && f.elements.fichier.files[0];
           if(!fi) return go(); if(fi.size > 6e6) return retour({erreur:"Le fichier dépasse 6 Mo.", champ:"fichier"});
           var rd = new FileReader(); rd.onload = function(){ v.fichier = {nom:fi.name, contenu:String(rd.result).split(",")[1]}; go(); }; rd.readAsDataURL(fi); });
         y.scrollIntoView({block:"start"});
@@ -148,6 +148,16 @@
     function vueSigne(){
       var A = s.accord || {}, vir = A.mode === "virement", x = feuille("pj-1 pj-sg"), pr = String(A.nom || "").trim().split(/\s+/)[0], bon = A.mode === "bon"; haut(x, D.structure || "");
       x.appendChild(h("span", {c:"pj-ok1"}, ok())); titre(x, bon ? "C'est enregistré" : "C'est signé", pr ? "merci, " + pr : "merci", "h1");
+      /* un abonnement : le bon pour accord qui vient d'être signé, puis l'espace, déjà ouvert */
+      if(F && D.espace){
+        if(A.nom) x.appendChild(h("div", {c:"pj-bon"}, h("small", null, bon ? "Bon de commande reçu" : "Bon pour accord"), h("em", null, A.nom), svg("0 0 300 26", '<path pathLength="1" d="M3 15C40 5 74 4 104 12s46 14 78 6 62-16 115-7"/>'), h("p", null, [dv.lignes && dv.lignes[0] ? dv.lignes[0].l : "Fill", eur(dv.total || dv.mensuel) + (dv.total ? "" : " par mois")].filter(Boolean).join(", ")), A.le ? h("p", null, "Le " + heure(A.le)) : null));
+        x.appendChild(h("p", {c:"pj-p"}, (s.paye ? "Votre règlement de " + eur(s.paye) + " est bien reçu, la facture est dans votre mail." : vir ? "La facture de " + eur(D.acompte) + " part par mail, avec le RIB." : "Rien à régler aujourd'hui : la facture passe par Chorus Pro, à la fin de chaque " + (dv.total ? "période." : "mois.")) + (D.email ? " Tout arrive à " + D.email + "." : "")));
+        if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, bon ? "Enregistrer le devis" : "Enregistrer le devis signé"));
+        var ye = feuille("pj-n pj-sg"); titre(ye, "Votre espace", "est déjà ouvert");
+        ye.appendChild(h("ol", {c:"pj-su"}, [["Votre brief", "Cinq questions, cinq minutes. Maintenant ou plus tard."], D.proc === "relais" ? ["Le premier jour", "Vous le choisissez dans le brief."] : ["Vos unités", pub ? "Elles arrivent une fois votre accord vérifié." : s.paye ? "Elles arrivent dès votre brief envoyé." : "Elles arrivent une fois le virement reçu et le brief envoyé."], ["Vos demandes", "Elles s'écrivent dès maintenant. Rien ne paraît sans votre accord."]].map(function(q, n){ return h("li", null, h("i", null, String(n + 1)), h("div", null, h("b", null, q[0]), h("span", null, q[1]))); })));
+        ye.appendChild(h("a", {c:"pj-b", href:D.espace}, h("span", null, "Entrer dans mon espace"), fl()));
+        ye.appendChild(h("p", {c:"pj-m"}, "Vous pouvez aussi fermer cette page : le lien reçu par mail y mène, sans mot de passe.")); return;
+      }
       if(DT) x.appendChild(h("p", {c:"pj-p"}, "Tout est aussi dans votre boîte mail.")); else x.appendChild(h("p", {c:"pj-p"}, (bon ? "Votre bon de commande pour le devis n° " : "Le devis n° ") + (dv.num || "") + (bon ? " est reçu" : " est signé") + (A.le ? ", le " + heure(A.le) : "") + "." + (s.paye ? " Votre règlement de " + eur(s.paye) + " est bien reçu." : "") + (D.email ? " Vous le recevez par mail à " + D.email + "." : "")));
       if(api) x.appendChild(h("button", {c:"pj-t", type:"button", onclick:telecharger}, bon ? "Enregistrer le devis" : "Enregistrer le devis signé"));
       if(DT){ var zs = feuille("pj-n pj-sg"); titre(zs, "Votre brief", "déjà rempli, cinq minutes"); zs.appendChild(h("button", {c:"pj-b", type:"button", onclick:function(){ D.signe = 0; rendre(racine, D, api); scrollTo(0, 0); }}, h("span", null, "Commencer mon brief"), fl())); var zf = feuille("pj-2e"); titre(zf, "Le calendrier"); frise(zf); return; }
