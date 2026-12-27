@@ -15,7 +15,7 @@ import { devisPdf } from "./devis-pdf.js";
 import { facturePdf } from "./facture-pdf.js";
 import { factureDe } from "./facturer.js";
 import { identifiant } from "./identifiants.ts";
-import { planDe, calendrierDe, ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
+import { planDe, calendrierDe, ancre, acompteDe, alerteDe, eur, jourFr, MAILS, mailDe, objetDe, PAGE, enDates, nDates, plusJours, plusOuvres, prixDe, soireeDe, soldeDe, suiviDe } from "./mails.js";
 
 const lire = (nom: string) => { const v = Deno.env.get(nom); if (!v) return undefined; if (!v.trim().startsWith("{")) return v; try { const o = JSON.parse(v); return o.default ?? Object.values(o)[0]; } catch { return undefined; } };
 const CLE = (lire("CLE_SECRETE") ?? lire("SUPABASE_SECRET_KEY") ?? lire("SUPABASE_SECRET_KEYS") ?? lire("SUPABASE_SERVICE_ROLE_KEY") ?? "") as string;
@@ -67,10 +67,15 @@ const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc 
 const filDe = async (p: P) => ((await sb.rpc("projet_fil", { p: p.id })).data ?? []) as any[];
 // le déroulé détaillé est montré aux vrais clients une fois son modèle validé dans Hors-champ
 const planOk = async (p: P) => !!p.essai || !!(await sb.from("projet_modele").select("valide").eq("cle", "plan").maybeSingle()).data?.valide;
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, [, FIL, JO, LI, PO] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p)]); return { fil: FIL, /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO ? planDe(p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
+/* « dix dates » : la page montre chaque date avec sa photo. Celle que le client a déposée passe avant celle relevée pour lui. */
+const auJour = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const datesVue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, { data } = await sb.from("hc_piece").select("id, livrable").eq("projet_id", p.id).eq("genre", "jointe").like("livrable", "photo-%").order("cree"), ph = new Map((data ?? []).map((x: any) => [x.livrable, `${Deno.env.get("SUPABASE_URL")}/functions/v1/projet?i=${x.id}&p=1`]));
+  const avec = (L: any[]) => L.map((q: any) => ({ ...q, photo: ph.get("photo-" + q.id) ?? q.photo ?? null })), ouvert = !f.has("cadrage");
+  return { dates: avec(s.dates ?? []), ...(ouvert ? { programme: avec(s.programme ?? []), identite: s.identite ?? null, brief: s.brief ?? null, apercu: s.apercu ?? null } : {}), suite: s.suite ?? null, suivante: s.suivante ?? null, suite_recu: s.suite_recu ?? null }; };
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}]); return { fil: FIL, ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, domaine: p.proc === "pret" ? p.champs?.domaine || null : null, site: p.proc === "pret" && p.champs?.site ? `https://studioes.fr/votre-site/?${p.champs.site}` : null, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
-  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers)/.test(x as string)),
-  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo, fin: s.suivi_fin ?? null, proche: finSuivi(), reste: !!s.suivi_reste } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent } }; };
+  objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers|programmation)/.test(x as string)),
+  suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo, fin: s.suivi_fin ?? null, proche: finSuivi(), reste: !!s.suivi_reste } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent, ...DX } }; };
 
 async function confirmer(p: P, session: string) {
   if (!/^cs_(live|test)_[A-Za-z0-9]{10,}$/.test(session) || session !== p.suivi?.session) return false;
@@ -276,16 +281,30 @@ async function page(req: Request, b: any) {
     const T: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
     if (!T[ext] && !/^(svg|ai|eps|psd|indd|docx?|xlsx?|pptx?|odt|ods|csv|txt|zip|heic)$/.test(ext)) return json({ erreur: `Ce type de fichier n'est pas accepté : ${nom}.` }, 400);
     if (!c || c.length > 11e6 || !/^[A-Za-z0-9+/=]+$/.test(c)) return json({ erreur: `${nom} dépasse 8 Mo. Envoyez-le par un lien, dans vos réponses.` }, 400);
-    if ((await joints(p.id)).length >= 30) return json({ erreur: "Trente fichiers au plus. Pour la suite, collez un lien dans vos réponses." }, 409);
+    const DT = enDates(p), max = DT ? 60 : 30; if ((await joints(p.id)).length >= max) return json({ erreur: `${max} fichiers au plus. Pour la suite, collez un lien dans un message.` }, 409);
     const { data: idP, error } = await sb.rpc("piece_ajouter", { p_projet: p.id, p_genre: "jointe", p_nom: nom, p_mime: T[ext] ?? "application/octet-stream", p_b64: c, p_ordre: 0 });
     if (error) { console.error("joindre", error.message); return json({ erreur: "Ce fichier n'est pas passé. Réessayez." }, 500); }
     if (libre) return json({ piece: { id: idP, nom }, fichiers: await joints(p.id) });
+    // la photo d'une date remplace la précédente, avec sa vignette
+    if (DT && b.date && /^[A-Za-z0-9_-]{1,40}$/.test(String(b.date))) { const liv = "photo-" + b.date; await sb.from("hc_piece").delete().eq("projet_id", p.id).eq("genre", "jointe").eq("livrable", liv); await sb.rpc("piece_dater", { p_id: idP, p_livrable: liv, p_mini: typeof b.mini === "string" && b.mini.length < 6e5 && /^[A-Za-z0-9+/=]+$/.test(b.mini) ? b.mini : null }); }
+    // la programmation de la saison suivante : une nouvelle fiche s'ouvre, son devis est prêt à relire
+    if (DT && b.suite && f.has("livraison")) { const { error: e2 } = await sb.rpc("projet_saison_suivante", { p: p.id, p_piece: idP }); if (e2) { console.error("suite", e2.message); await noter(p, "programmation", "client", "Il a déposé sa prochaine programmation : devis à préparer."); } return json({ fichiers: await joints(p.id) }); }
     // déposé après les réponses : une seule alerte par quart d'heure, même pour vingt photos
     if (f.has("cadrage")) { const { count } = await sb.from("projet_evenement").select("id", { count: "exact", head: true }).eq("projet_id", p.id).eq("cle", "fichiers").gte("le", new Date(Date.now() - 900e3).toISOString()); if (!count) await noter(p, "fichiers", "client", "Fichiers ajoutés sur sa page."); }
     return json({ fichiers: await joints(p.id) });
   }
+  if (action === "brief") {
+    if (!enDates(p) || f.has("cadrage") || !f.has("accord") && !f.has("acompte")) return json({ ok: false });
+    const B = JSON.stringify(b.brief ?? {}); if (B.length > 30000) return json({ ok: false }); await sb.rpc("projet_brief_garder", { p: p.id, p_brief: JSON.parse(B) }); return json({ ok: true });
+  }
   if (action === "cadrage") {
     if (!f.has("accord") && !f.has("acompte")) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
+    if (enDates(p)) {
+      if (f.has("cadrage")) return rendre();
+      const PR = new Map((p.suivi?.programme ?? []).map((q: any) => [q.id, q.photo ?? null])), D = (Array.isArray(b.dates) ? b.dates : []).map((q: any) => ({ id: String(q?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), t: net(q?.t, 160), d: String(q?.d ?? ""), h: net(q?.h, 30), g: net(q?.g, 60), photo: PR.get(q?.id) ?? null })).filter((q: any) => q.id && q.t && /^\d{4}-\d{2}-\d{2}$/.test(q.d)).sort((x: any, y: any) => x.d < y.d ? -1 : 1).slice(0, nDates(p));
+      if (!D.length && !(await joints(p.id)).length) return json({ erreur: "Choisissez vos dates, ou déposez votre programme." }, 400);
+      const { data: frais } = await sb.from("projet").select("suivi").eq("id", p.id).single(); p.suivi = frais?.suivi ?? p.suivi; await suivre(p, { dates: D, brief: null });
+    }
     const r: Record<string, string> = {}; for (const [k, v] of Object.entries(b.reponses ?? {}).slice(0, 12)) { const t = net(v, 4000); if (t) r[net(k, 160)] = t; }
     const J = (await joints(p.id)).length; if (!Object.keys(r).length && !J) return json({ erreur: "Répondez à une question au moins." }, 400);
     await suivre(p, { cadrage: r }); await annuler(p, "rappel_cadrage%");
@@ -297,7 +316,7 @@ async function page(req: Request, b: any) {
   if (action === "relire") {
     const V = [...(p.suivi?.versions ?? [])], i = V.findIndex((x: any) => x.id === b.version); if (i < 0 || i !== V.length - 1) return json({ erreur: "Une version plus récente est en ligne : rechargez la page." }, 409);
     const ok = b.reponse === "ok", brut = net(b.remarque, 6000), points = (ok || !Array.isArray(b.points) ? [] : b.points).slice(0, 40).map((q: any) => ({ i: Math.max(0, Math.min(99, Math.round(Number(q?.i) || 0))), x: Math.max(0, Math.min(100, Number(q?.x) || 0)), y: Math.max(0, Math.min(100, Number(q?.y) || 0)), t: net(q?.t, 600) })).filter((q: any) => q.t);
-    const pages = (V[i].imgs ?? []).length > 1, remarque = [...points.map((q: any, n: number) => `${n + 1}. ${pages ? `Page ${q.i + 1} : ` : ""}${q.t}`), brut].filter(Boolean).join("\n"); if (!ok && remarque.length < 3) return json({ erreur: (V[i].imgs ?? []).length || V[i].img ? "Touchez l'image là où quelque chose doit changer, ou écrivez une remarque." : "Écrivez ce qui doit changer." }, 400);
+    const pages = (V[i].imgs ?? []).length > 1, remarque = [...points.map((q: any, n: number) => `${n + 1}. ${pages ? `${enDates(p) && V[i].noms?.[q.i] || `Page ${q.i + 1}`} : ` : ""}${q.t}`), brut].filter(Boolean).join("\n"); if (!ok && remarque.length < 3) return json({ erreur: (V[i].imgs ?? []).length || V[i].img ? "Touchez l'image là où quelque chose doit changer, ou écrivez une remarque." : "Écrivez ce qui doit changer." }, 400);
     V[i] = { ...V[i], reponse: ok ? "ok" : "corriger", remarque, ...(points.length ? { points } : {}), repondu_le: new Date().toISOString() }; await suivre(p, { versions: V }); await annuler(p, "rappel_version%");
     await noter(p, ok ? (V[i].etape ? V[i].etape + "_ok" : "version_ok") : "corrections", "client", ok ? `« ${V[i].t} » : d'accord.` : `« ${V[i].t} » : corrections demandées.`, remarque ? { message: remarque } : {}); return rendre();
   }
@@ -372,6 +391,8 @@ async function tournee() {
       const fac = await emettre(p, pubc ? "total" : "solde");
       if (fac && pubc) await noter(p, "facture_prete", "auto", `Facture ${fac.num} prête, ${eur(fac.montant)} : à déposer sur Chorus Pro. Le PDF est joint.`);
       else if (fac && await prevoirUne(p, "facture", jourOuvert(new Date(Date.parse(a("livraison").le) + 36e5), p.essai))) await noter(p, "facture", "auto", `Facture de solde ${fac.num} émise, ${eur(fac.montant)}. ${jourOuvert(new Date(), p.essai).getTime() > Date.now() + 36e5 ? "Elle part à partir de 8 heures." : "Elle part une heure après la livraison."}`); } catch (e) { console.error("facture", e); }
+    if (p.proc === "saison" && a("livraison") && !a("suite") && heure >= 9 && heure < 18 && enDates(p) && (p.suivi?.dates ?? []).length) { const der = p.suivi.dates.map((q: any) => q.d).sort().at(-1), le = [plusJours(der, -70), plusJours(a("livraison").le, 30)].sort()[1], jour = plusOuvres(plusJours(auj, -1), 1) === auj;
+      if (jour && auj >= le && auj < plusJours(der, 60) && !p.suivi.suite) { const y = Number(der.slice(0, 4)); await suivre(p, { suite: auj, suivante: Number(der.slice(5, 7)) < 9 ? `${y}-${y + 1}` : null }); await noter(p, "suite", "auto", "La prochaine saison lui est proposée, sur sa page et par mail.", {}, false); await prevoirUne(p, "suite"); } }
     if (vir && a("facture_a") && !a("acompte") && !a("retard_virement") && age("facture_a") > 15 * 24) await noter(p, "retard_virement", "auto", "Quinze jours sans virement depuis la facture d'acompte. Tu lui écris, ou tu libères la date ?");
     if (a("facture") && !a("regle") && !a("retard") && age("facture") > (p.type_client === "public" ? 31 : 16) * 24) await noter(p, "retard", "auto", "Facture arrivée à échéance sans règlement. On relance ?");
     if (p.suivi?.date === demain && (a("accord") || a("acompte")) && !a("veille")) await noter(p, "veille", "auto", "C'est demain. Sa fiche a les horaires, le contact et l'accès. Pense aux trois photos à lui envoyer le soir même.");

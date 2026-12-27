@@ -20,6 +20,8 @@ Projet de Studio ES : « creation_prendre » rend « deja_livre », les étapes 
 jamais l'idée, les textes ni les images : chaque client reçoit la sienne.
 Déclinaisons d'une saison (étape « livraison ») : plusieurs livrables, un .zip par événement et un pour le kit (25 Mo au plus chacun), avec un aperçu par .zip.
 Les deux portent la même clé « livrable » (kit-1, puis date-01, date-02… dans l'ordre des dates) et le même « libelle ». Les autres étapes : un seul PDF.
+Saison sans brochure (« dix dates ») : la première date (étape « direction »), puis le bon à tirer (étape « bat ») avec un .zip et cinq aperçus par date, sous les mêmes clés.
+Le client signe ce bon à tirer et reçoit ces fichiers aussitôt, sans autre passage. Étape « brief » : un relevé, pas une création, rangé dans la fiche sans validation.
 Un livrable de texte seul n'a pas de « chemin ». Après « deposer » : commit, push, puis remplacer <SHA> dans le fichier SQL et l'exécuter.
 """
 import base64, json, os, secrets, sys
