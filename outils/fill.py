@@ -14,7 +14,8 @@ import base64, datetime, glob, html, io, json, os, re, sys
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
-UNITES = {"post": 1, "story": 1, "actu": 1, "agenda": 1, "annonce": 1, "gabarit": 1, "majpage": 1, "presse": 1, "news": 3, "page": 3, "flyer": 3, "affiche": 4, "bulletin": 2, "photo": 13}
+UNITES = {"post": 1, "story": 1, "actu": 1, "agenda": 1, "annonce": 1, "gabarit": 1, "majpage": 1, "bandeau": 1, "presse": 2, "news": 3, "page": 3, "flyer": 3, "affiche": 4, "bulletin": 2, "photo": 13,
+          "habillage": 2, "invitation": 2, "cartevisite": 2, "signature": 2, "couverture": 2, "objet": 2, "signaletique": 2, "entete": 3, "grandformat": 4, "depliant": 6, "plan": 6}
 QUOTAS = {"essentiel": 15, "regulier": 35, "soutenu": 75, "relais": 85}
 PRIX = {"essentiel": 490, "regulier": 990, "soutenu": 1890}
 MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
@@ -106,7 +107,9 @@ def controler(D, d):
         if f != juste:
             E.append(f"la formule recommandée doit être {juste} ({b} unités)")
         A = (D.get("annee") or {}).get("mois") or []
-        if len(A) != 12:
+        if D.get("sansAnnee") and not A:
+            pass  # besoin d'un seul mois : pas d'année à montrer
+        elif len(A) != 12:
             E.append("« annee » demande douze mois")
         else:
             reste = 0
@@ -176,6 +179,8 @@ def assembler(d):
     q = une_page(D, d)
     for x in D["mois"]["items"]:
         x["img"] = "data:image/webp;base64," + base64.b64encode(open(os.path.join(d, x["img"]), "rb").read()).decode()
+    if D.get("planche"):
+        D["planche"]["img"] = "data:image/webp;base64," + base64.b64encode(open(os.path.join(d, D["planche"]["img"]), "rb").read()).decode()
     D["pdf"] = "data:application/pdf;base64," + base64.b64encode(q).decode()
     o = os.path.join(d, "pret.json")
     json.dump(D, open(o, "w", encoding="utf-8"), ensure_ascii=False)
@@ -190,6 +195,9 @@ def ouvrir(d):
             nom = f"piece-{n}.webp"
             open(os.path.join(d, nom), "wb").write(base64.b64decode(x["img"].split(",", 1)[1]))
             x["img"] = nom
+    if str((D.get("planche") or {}).get("img", "")).startswith("data:image/"):
+        open(os.path.join(d, "serie.webp"), "wb").write(base64.b64decode(D["planche"]["img"].split(",", 1)[1]))
+        D["planche"]["img"] = "serie.webp"
     json.dump(D, open(os.path.join(d, "dossier.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("dossier.json et", len(D["mois"]["items"]), "pièces")
 

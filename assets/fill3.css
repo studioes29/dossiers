@@ -176,3 +176,7 @@ dialog{border:0;max-width:none;max-height:none;width:100vw;height:100dvh;color:i
 @media(min-width:900px){.px{grid-template-columns:minmax(0,1fr) minmax(300px,384px);column-gap:clamp(56px,6vw,104px)}#prix.fa .px{column-gap:clamp(56px,6vw,104px)}.px .bs .bt.v{min-height:48px}}
 
 html{-webkit-tap-highlight-color:transparent}
+
+/* la série au complet : une planche longue, repliée au départ */
+.plv{max-height:min(120vw,760px);overflow:hidden;margin:34px 0 22px;border-radius:20px}.plv.o{max-height:none}.plv img{display:block;width:100%;height:auto}
+@media(min-width:900px){.plv{max-width:920px}}
