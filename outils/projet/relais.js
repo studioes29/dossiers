@@ -40,7 +40,7 @@ export function dateDite(p, auj, imprime = false) {
 export const CANAUX = [["site", "Site internet"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["newsletter", "Lettre d’information"], ["panneau", "Panneau lumineux", 1], ["appli", "Application de la commune", 1], ["linkedin", "LinkedIn", 2], ["google", "Fiche Google", 2]];
 const TEXTE = (F) => F.map((f) => typeof f?.contenu === "string" ? f.contenu : f?.legende).filter((t) => typeof t === "string" && t.trim()).join("\n\n");
 const FAIT = /^(validee|livree)$/, ROUTE = /^(deposee|confirmee|production|correction)$/;
-export function vueRelais(p, V, { signes = {}, passation = false, faits = new Set() } = {}) {
+export function vueRelais(p, V, { signes = {}, passation = false, faits = new Set(), joints = [] } = {}) {
   const auj = V.auj, pub = p.type_client === "public", rdv = p.suivi?.rdv, fini = V.fin && (auj > V.fin || faits.has("livraison")), commence = faits.has("prise") && V.statut === "active", reste = V.fin ? ecart(auj, V.fin) : 99, duree = V.fin && V.debut ? ecart(V.debut, V.fin) + 1 : 30;
   const moment = passation || fini && commence ? "termine" : !commence ? "avant" : reste <= Math.max(5, Math.min(12, Math.round(duree / 3))) ? "fin" : "cours";
   const img = (c) => /\.(png|jpe?g|webp|gif|avif)$/i.test(String(c ?? ""));
@@ -51,6 +51,8 @@ export function vueRelais(p, V, { signes = {}, passation = false, faits = new Se
   const R = { nom: p.structure, public: pub, moment, auj, debut: V.debut, fin: V.fin, prevue: V.prevue, prix: V.prix, fins: moment === "cours" || moment === "fin" ? V.fins : [], pieces, acces, visio: rdv?.le && !commence ? { le: rdv.le, lien: rdv.visio || null } : null, rdv: `https://cal.com/studioes/30min?name=${encodeURIComponent(p.contact ?? "")}&email=${encodeURIComponent(p.email ?? "")}`,
     contact: p.contact, rendus: faits.has("livraison"), point: moment === "cours" || moment === "fin" ? pointRelais(p, V, acces) : null };
   if (moment === "termine") R.passation = passationDe(p, V, pieces, acces, passation);
+  // avant le premier jour : le brief à remplir, ou ce qu'il en a dit
+  if (moment === "avant") { const B = p.suivi?.brief_relais; R.tot = V.tot; R.jours = V.jours ?? []; R.dsigne = p.suivi?.debut_signe ?? null; R.brief = B ? { moi: B.moi, qui: B.qui, tel: B.tel, hab: B.hab, n: pieces.length } : null; R.fichiers = joints; }
   if (!passation) { R.jeton = p.jeton; R.bon = /^https:\/\/dossiers\.studioes\.fr\//.test(p.suivi?.bon ?? "") ? p.suivi.bon : null; R.lecture = p.suivi?.passation ?? null; R.factures = pub ? [] : (V.factures ?? []).map((f) => ({ id: f.id, num: f.num, montant: f.montant, payee: !!f.payee_le, avant: f.echeance })); } else R.lecteur = true;
   return R;
 }
@@ -65,7 +67,7 @@ function passationDe(p, V, pieces, acces, lecteur) {
   if (ouv.length) L.push({ t: "Les accès", s: "Qui a la main, et où", l: ouv.map((a) => [a.nom, a.qui || "Ouvert le " + jour(a.ok)]) });
   if (F.length) L.push({ t: "Les fichiers", s: `${F.reduce((n, x) => n + x.fichiers.length, 0)} fichiers, rangés par date`, f: F.map((x) => ({ t: x.titre, d: x.jour, f: x.fichiers })) });
   if (S.length) L.push({ t: "La suite", s: "Ce qui reste à annoncer", l: S.map((d) => [d.titre, d.parution ? "Prévu le " + jour(d.parution) : "En préparation"]) });
-  const H = [...(p.contact ? [["Qui valide", [p.contact, p.fonction].filter(Boolean).join(", ")]] : []), ...acces.filter((a) => a.qui).map((a) => [a.nom, a.qui]), ...Object.entries(C), ...Object.entries(p.suivi?.habitudes ?? {})].filter(([, v]) => String(v).trim()); if (H.length) L.push({ t: "Vos habitudes", s: "Qui valide, qui répond", l: H });
+  const H = [...(p.contact && !C["Qui valide"] ? [["Qui valide", [p.contact, p.fonction].filter(Boolean).join(", ")]] : []), ...acces.filter((a) => a.qui).map((a) => [a.nom, a.qui]), ...Object.entries(C), ...Object.entries(p.suivi?.habitudes ?? {})].filter(([, v]) => String(v).trim()); if (H.length) L.push({ t: "Vos habitudes", s: "Qui valide, qui répond", l: H });
   L.push({ t: "Le journal", s: `${pieces.length} demande${pieces.length > 1 ? "s" : ""}, du premier au dernier jour`, l: pieces.map((x) => [x.titre, jour(x.jour)]) }); return pieces.length ? L : L.slice(0, -1);
 }
 export const jour = (d) => d ? new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^1 /, "1er ") : "";

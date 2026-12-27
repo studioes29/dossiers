@@ -204,7 +204,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
 
     /* questions */
     var faq = (D.faq || []).concat([
-      {q:"Comment se passe le démarrage ?", r:fid === "relais" ? "La veille : votre accord et le nom de la personne qui valide. Le premier jour : une heure en visio pour les accès et les dossiers en cours. Le deuxième jour : les premières publications." : "Un premier échange de 30 minutes, puis les accès, les gabarits à vos couleurs et le calendrier du trimestre. Les demandes courantes sont livrées en " + (F.delai || "2 jours ouvrés") + "."},
+      {q:"Comment se passe le démarrage ?", r:fid === "relais" ? "La veille : votre accord et le nom de la personne qui valide. Le premier jour : un brief de cinq minutes, ou une visio si vous préférez, puis les comptes à nous ouvrir. Le deuxième jour : les premières publications." : "Un premier échange de 30 minutes, puis les accès, les gabarits à vos couleurs et le calendrier du trimestre. Les demandes courantes sont livrées en " + (F.delai || "2 jours ouvrés") + "."},
       {q:"Que se passe-t-il si un mois est plus chargé ?", r:"Les unités non utilisées se reportent sur le mois suivant. Au-delà du quota, rien n’est produit sans votre accord écrit."},
       {q:"Qui traite les demandes ?", r:"Ewen Soupault, qui pratique la communication territoriale depuis 2020. Vous avez un seul interlocuteur, du premier échange à la publication."}
     ]);

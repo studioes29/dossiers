@@ -135,7 +135,7 @@ def une_page(D, d):
     if rel:
         t, s = D.get("titre") or "Pendant le recrutement", D.get("sousTitre") or "rien ne s’arrête"
         prix, sous, det = "2\u00a0490", "le temps qu’il faut", "par mois, passation comprise. Ou 690\u00a0€ la semaine. Départ sous 24\u00a0h après votre accord."
-        et = [("La veille", "Votre accord, par bon de commande"), ("Jour 1", "Une heure en visio, les accès"), ("Jour 2", "Les premières publications"), ("À la fin", "La passation à la personne recrutée")]
+        et = [("La veille", "Votre accord, par bon de commande"), ("Jour 1", "Le départ, dès votre brief"), ("Jour 2", "Les premières publications"), ("À la fin", "La passation à la personne recrutée")]
     else:
         t, s = D.get("titre") or "Votre mois " + de, D.get("sousTitre") or "est déjà prêt"
         f = D["formule"]

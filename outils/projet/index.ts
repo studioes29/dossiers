@@ -251,7 +251,7 @@ async function relaisVu(p: P, passation = false) {
   const C = cheminsDe(V), signes: Record<string, string> = {}, st = sb.storage.from("fichiers");
   if (C.v.length) for (const x of (await st.createSignedUrls(C.v, 6 * 3600)).data ?? []) if (x.signedUrl && x.path) signes[x.path] = x.signedUrl;
   await Promise.all(C.d.slice(0, 80).map(async ([c, nom]: any) => { const { data } = await st.createSignedUrl(c, 6 * 3600, { download: nom }); if (data?.signedUrl) signes["dl:" + c] = data.signedUrl; }));
-  return vueRelais(p, V, { signes, passation, faits: f });
+  return vueRelais(p, V, { signes, passation, faits: f, joints: f.has("prise") ? [] : await joints(p.id) });
 }
 async function relaisAgir(p: P, b: any, req: Request) {
   if (p.proc !== "relais" || !p.suivi?.accord) return json({ erreur: "Votre accord est attendu avant cette étape." }, 409);
@@ -278,6 +278,20 @@ async function relaisAgir(p: P, b: any, req: Request) {
     const { error: e1 } = await sb.rpc("relecture_creer", { p_demande: d.id, p_usage: "referent", p_nom: q!.nom, p_fonction: null, p_email: q!.email, p_empreinte: e, p_par: q!.id, p_parent: null, p_jours: 1 }); if (e1) return json({ erreur: motif(e1) }, 409);
     const { error: e2 } = await sb.rpc("relecture_repondre", { p_empreinte: e, p_reponse: ok ? "accord" : "correction", p_remarque: rem || null }); if (e2) return json({ erreur: motif(e2) }, 409);
     seul(serveur("notifier", { evenement: "statut", demande: d.id })); return rendre({ fait: ok ? "ok" : "corriger" });
+  }
+  // le brief : il remplace la visio pour qui veut avancer par écrit, et fixe le premier jour
+  if (a === "relais_brief") {
+    if ((await faits(p.id)).has("prise")) return json({ erreur: "Le relais a commencé. Écrivez-nous ce qui change dans une demande." }, 409);
+    const { data: V } = await sb.rpc("relais_vue", { p_projet: p.id }), av = p.suivi.brief_relais, visio = p.suivi.rdv?.le && p.suivi.debut && !av, jour = visio ? p.suivi.debut : /^\d{4}-\d{2}-\d{2}$/.test(String(b.jour ?? "")) ? String(b.jour) : V?.tot;
+    if (!visio && jour !== p.suivi.debut) { const { data: ok } = await sb.rpc("relais_jour_possible", { p_projet: p.id, p_jour: jour }); if (!ok) return json({ erreur: `Ce jour n'est pas possible. Choisissez un jour ouvré, au plus tôt le ${jourFr(V.tot)}.` }, 400); }
+    const moi = b.moi ? 1 : 0, qui = net(b.qui, 120), tel = net(b.tel, 120), hab = net(b.habitudes, 3000); if (!moi && qui.length < 3) return json({ erreur: "Indiquez qui valide." }, 400);
+    const auj = auJour(), D = (Array.isArray(b.dates) ? b.dates : []).slice(0, 20).map((x: any) => ({ t: net(x?.t, 140), d: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.d ?? "")) && x.d >= auj ? String(x.d) : null })).filter((x: any) => x.t.length > 2), hors: string[] = [];
+    for (const x of D) { const quand = x.d ? `le ${jourFr(x.d)} ${x.d.slice(0, 4)}` : "", L = lireDemande(`${x.t}${quand ? ", " + quand : ""}`, auj); const { error } = await sb.rpc("relais_demander", { p_projet: p.id, p_titre: L.titre, p_lignes: L.lignes, p_urgente: false, p_parution: L.parution, p_brief: x.t + (quand ? `, ${quand}.` : ".") }); if (error) { console.error("relais_brief", error.message); hors.push(x.t + (quand ? `, ${quand}` : "")); } }
+    const C: Record<string, string> = { "Qui valide": moi ? [p.contact, p.fonction].filter(Boolean).join(", ") : [qui, tel].filter(Boolean).join(", ") }; if (hab) C["Vos habitudes"] = hab;
+    const J = await joints(p.id), change = av && av.jour !== jour; await suivre(p, { cadrage: C, debut: jour, brief_relais: { jour, moi, qui, tel, hab, le: new Date().toISOString() } }); await annuler(p, "relais_visio");
+    if (!av || change) { await annuler(p, "relais_pret"); await prevoir(p, "relais_pret"); }
+    await noter(p, "cadrage", "client", `${av ? "Brief du relais mis à jour" : "Brief du relais reçu"} : premier jour ${jourFr(jour)}.${D.length ? ` ${D.length - hors.length} demande${D.length - hors.length > 1 ? "s" : ""} notée${D.length - hors.length > 1 ? "s" : ""}.` : ""}${J.length ? ` ${J.length} fichier${J.length > 1 ? "s" : ""} joint${J.length > 1 ? "s" : ""}.` : ""}${hors.length ? " Certaines dépassent ses unités : à chiffrer." : ""}`, { message: [...Object.entries(C).map(([k, v]) => `${k} : ${v}`), ...D.map((x: any) => `Ce qui arrive : ${x.t}${x.d ? ", " + jourFr(x.d) : ""}`), ...hors.map((x) => `À chiffrer : ${x}`)].join("\n") });
+    return rendre({ fait: "brief" });
   }
   if (a === "relais_repondre") { const { error } = await sb.rpc("relais_repondre", { p_projet: p.id, p_demande: idD, p_texte: net(b.texte, 4000) }); if (error) return json({ erreur: motif(error) }, 409); return rendre({ fait: "reponse" }); }
   if (a === "relais_acces") { const { error } = await sb.rpc("relais_acces", { p_projet: p.id, p_canal: String(b.canal ?? ""), p_statut: String(b.statut ?? ""), p_note: net(b.note, 200) || null }); if (error) return json({ erreur: motif(error) }, 409); return rendre({ fait: "acces" }); }
@@ -458,8 +472,8 @@ async function calcom(b: any) {
     p = (await sb.from("projet").insert({ marque: /fill|relais/i.test(texte) ? "fill" : "studio", proc, entree: "rdv", structure: rep.find(([k]) => /structure|entreprise|soci/i.test(k))?.[1] ?? net(q.name, 120), contact: net(q.name, 120), email, tel: net(q.phoneNumber, 40) || null, message: texte, source: "cal.com", champs: Object.fromEntries(rep), essai: es === true }).select("*").single()).data; }
   if (!p) return new Response("ok");
   await suivre(p, { rdv: type === "BOOKING_CANCELLED" ? null : { le: x.startTime, visio: net(x.metadata?.videoCallUrl ?? x.videoCallData?.url, 300) } }); await annuler(p, "relance%");
-  // la visio d'un relais signé fixe son premier jour, jamais avant celui du bon de commande
-  if (p.proc === "relais" && p.suivi?.accord && !(await faits(p.id)).has("prise")) { const j = type === "BOOKING_CANCELLED" ? null : new Date(x.startTime).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); await suivre(p, { debut: j && p.suivi.debut_signe > j ? p.suivi.debut_signe : j }); if (j) await annuler(p, "relais_visio"); else await prevoir(p, "relais_visio", 1); }
+  // la visio d'un relais signé fixe son premier jour, jamais avant celui du bon de commande ; un brief déjà reçu l'a fixé avant elle
+  if (p.proc === "relais" && p.suivi?.accord && !p.suivi.brief_relais && !(await faits(p.id)).has("prise")) { const j = type === "BOOKING_CANCELLED" ? null : new Date(x.startTime).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); await suivre(p, { debut: j && p.suivi.debut_signe > j ? p.suivi.debut_signe : j }); if (j) await annuler(p, "relais_visio"); else await prevoir(p, "relais_visio", 1); }
   await noter(p, type === "BOOKING_CANCELLED" ? "rdv_annule" : "rdv", "client", type === "BOOKING_CANCELLED" ? `Rendez-vous annulé (${quand}).` : `${type === "BOOKING_RESCHEDULED" ? "Rendez-vous déplacé" : "Rendez-vous réservé"} : ${quand}.`, { quand, message: texte });
   return new Response("ok");
 }
@@ -529,7 +543,7 @@ async function tournee() {
   // les relais : l'espace à la signature, le premier jour, le point du vendredi, la fin, et des nouvelles un mois après
   for (const p of (act ?? []).filter((x: any) => x.proc === "relais" && x.suivi?.accord) as any[]) try { const a = (k: string) => p.projet_evenement.some((y: any) => y.cle === k), sem = new Date(auj + "T12:00:00Z").getUTCDay();
     if (!p.champs?.organisation) { try { await ouvrirRelais(p); } catch (e) { if (!a("erreur")) await noter(p, "erreur", "auto", "Sa page de relais ne s'est pas ouverte : " + net((e as Error).message, 160) + "."); throw e; } }
-    if (!a("prise")) { const jd = p.suivi.debut; if (jd && jd <= auj && (heure >= 8 || p.essai)) { await annuler(p, "relais_visio"); await noter(p, "prise", "auto", "Le relais commence aujourd'hui.", {}, true); } else if (!jd && !a("rappel_visio") && Date.now() - Date.parse(p.suivi.accord.le) > 4 * 864e5) await noter(p, "rappel_visio", "auto", "Relais signé il y a quatre jours, et toujours pas d'heure de visio : un appel aiderait."); continue; }
+    if (!a("prise")) { const jd = p.suivi.debut; if (jd && jd <= auj && (heure >= 8 || p.essai)) { await annuler(p, "relais_visio"); await noter(p, "prise", "auto", "Le relais commence aujourd'hui.", {}, true); } else if (!jd && !a("rappel_visio") && Date.now() - Date.parse(p.suivi.accord.le) > 4 * 864e5) await noter(p, "rappel_visio", "auto", "Relais signé il y a quatre jours, sans brief ni visio : un appel aiderait."); continue; }
     if (a("livraison")) continue; const { data: V } = await sb.rpc("relais_vue", { p_projet: p.id }); if (!V?.fin) continue; const R = vueRelais(p, V, { faits: new Set(p.projet_evenement.map((y: any) => y.cle)) }), J = Math.round((Date.parse(V.fin) - Date.parse(auj)) / 864e5);
     if (auj > V.fin) { const { data: apres } = await sb.rpc("ajouter_ouvres", { j: plusJours(V.fin, 29), n: 1 }); await sb.from("projet_mail").insert({ projet_id: p.id, cle: "relais_apres", prevu: `${apres}T08:17:00Z` }); await noter(p, "livraison", "auto", "Relais terminé. Sa page est devenue le dossier de passation. Il te reste à retirer Fill de ses comptes."); continue; }
     if (sem === 5 && heure >= 14 && heure < 18 && p.suivi.point_le !== auj && V.debut < plusJours(auj, -1) && J >= 0) { await suivre(p, { point_le: auj }); await sb.from("projet_mail").insert({ projet_id: p.id, cle: "relais_point", prevu: new Date().toISOString(), corps: { point: R.point, fin: V.fin, bientot: R.moment === "fin", dernier: J <= 3 } }); }
