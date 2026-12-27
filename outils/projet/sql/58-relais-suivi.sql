@@ -36,7 +36,7 @@ begin
   pv := coalesce(nullif(p.suivi->>'relais_prevu','')::date, relais_fin(p, deb)); fi := coalesce(o.fin, pv);
   if deb is null or fi is null then return jsonb_build_object('debut', deb, 'fin', fi, 'auj', j, 'fins', l); end if;
   cur := relais_prix(p, deb, fi, pv);
-  for n in 2..60 loop f := deb + 7 * n - 1; exit when f >= fi; if f >= j then l := l || jsonb_build_object('f', f, 'p', relais_prix(p, deb, f, pv), 'n', n, 'av', 1); end if; end loop;
+  for n in 2..60 loop f := deb + 7 * n - 1; exit when f >= fi; if f >= j and relais_prix(p, deb, f, pv) < cur then l := l || jsonb_build_object('f', f, 'p', relais_prix(p, deb, f, pv), 'n', n, 'av', 1); end if; end loop;
   l := l || jsonb_build_object('f', fi, 'p', cur, 'ok', 1);
   foreach x in array array[7, 14] loop l := l || jsonb_build_object('f', fi + x, 'p', relais_prix(p, deb, fi + x, pv), 'plus', case x when 7 then 'une semaine' else 'deux semaines' end); end loop;
   f := (fi + 1 + interval '1 month')::date - 1; l := l || jsonb_build_object('f', f, 'p', relais_prix(p, deb, f, pv), 'plus', 'un mois');
