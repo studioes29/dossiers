@@ -66,7 +66,7 @@ begin
     if (projet_effacable(p.id)->>'ok')::boolean then perform creation_appel(jsonb_build_object('action', 'effacer_projet', 'projet', p.id)); lances := lances + 1; end if;
   end loop;
   -- jamais signé, sans facture, et plus un mot depuis trois ans
-  delete from projet x where not x.suivi ? 'accord' and not exists (select 1 from facture_emise e where e.projet_id = x.id) and not x.champs ? 'organisation'
+  delete from projet x where not x.suivi ? 'accord' and not exists (select 1 from facture_emise e where e.projet_id = x.id) and not x.champs ? 'organisation' and not exists (select 1 from projet_evenement e where e.projet_id = x.id and e.cle in ('accord','acompte','livraison'))
     and greatest(x.cree, (select max(e.le) from projet_evenement e where e.projet_id = x.id and e.qui in ('client','toi')), (select max(m.envoye_le) from projet_mail m where m.projet_id = x.id)) < now() - interval '3 years'; get diagnostics vieux = row_count;
   orph := stockage_orphelins(); if cardinality(orph) > 0 then perform creation_appel(jsonb_build_object('action', 'vider_orphelins')); end if;
   return jsonb_build_object('prevenus', prevenus, 'lances', lances, 'demandes', vieux, 'orphelins', cardinality(orph));
@@ -76,3 +76,5 @@ do $g$ declare f text; begin
   foreach f in array array['projet_echeance(projet)','projet_fermeture(projet)','projet_effacable(uuid)','_lien_mort(text)','projet_effacer(uuid,int)','stockage_orphelins()','projets_effacement()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated'; execute 'grant execute on function public.' || f || ' to service_role'; end loop;
 end $g$;
+-- pas encore programmé : à lancer après l'accord d'Ewen
+-- select cron.schedule('studio-effacement', '30 4 * * *', 'select public.projets_effacement()');
