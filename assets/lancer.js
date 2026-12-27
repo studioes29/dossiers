@@ -9,7 +9,7 @@ function h(t,a){var e=document.createElement(t);for(var k in a||{})if(a[k]!=null
 var S=null;
 window.lancer=function(C){
   var d=document.getElementById("la")||document.body.appendChild(h("dialog",{id:"la","aria-label":"Votre devis"})),L=C.L,D=C.D,K=L.client,pas=1;
-  if(!S)S={on:{},garde:1,plus:0,photo:0,cah:0,nb:10,f:K?{structure:K.nom,type:K.type,contact:K.contact||"",fonction:K.fonction||"",email:MOI?"contact@studioes.fr":K.email||""}:{structure:L.salle||L.lieu,type:""}},D.slice(0,30).forEach(function(q){S.on[q.id]=1});
+  if(!S)S={on:{},garde:1,plus:0,photo:0,cah:0,nb:10,f:K?{structure:K.nom||L.salle||L.lieu,type:K.type||"",contact:K.contact||"",fonction:K.fonction||"",email:MOI?"contact@studioes.fr":K.email||""}:{structure:L.salle||L.lieu,type:""}},D.slice(0,30).forEach(function(q){S.on[q.id]=1});
   S.o=C.o;if(C.garde)S.garde=1;if(C.o)S.nb=C.n;else S.plus=Math.max(0,C.n-Math.max(10,choisies()));
   function choisies(){return D.filter(function(q){return S.on[q.id]}).length}
   function dates(){return S.o?S.nb:choisies()+S.plus}
@@ -40,7 +40,7 @@ window.lancer=function(C){
     function op(v,t,s){var i=h("input",{type:"radio",name:"type",value:v});i.checked=S.f.type==v;i.onchange=function(){S.f.type=v};return h("label",{},i,h("span",{},h("b",{},t),h("small",{},s)))}
     var tous=[ch("structure","Établissement","organization","text",1),h("fieldset",{class:"ty w"},h("legend",{},"Qui règle ?"),op("public","Une collectivité","Facture après livraison, sur Chorus Pro"),op("prive","Une association, une entreprise","Acompte de 30 % à la commande"))],qui=tous;
     // dossier préparé pour cette salle : on sait déjà qui règle, il reste à confirmer
-    if(K&&!S.autre){var fa=h("div",{class:"fa w"},h("p",{},h("b",{},K.nom),h("small",{},K.type=="public"?"Reçoit la facture après la livraison, sur Chorus Pro. Rien à régler avant.":"Acompte de 30 % à la commande, le reste à la livraison.")),h("button",{type:"button"},"Modifier"));fa.lastChild.onclick=function(){S.autre=1;fa.replaceWith(tous[0],tous[1]);tous[0].lastChild.focus()};qui=[fa]}
+    if(K&&K.nom&&K.type&&!S.autre){var fa=h("div",{class:"fa w"},h("p",{},h("b",{},K.nom),h("small",{},K.type=="public"?"Reçoit la facture après la livraison, sur Chorus Pro. Rien à régler avant.":"Acompte de 30 % à la commande, le reste à la livraison.")),h("button",{type:"button"},"Modifier"));fa.lastChild.onclick=function(){S.autre=1;fa.replaceWith(tous[0],tous[1]);tous[0].lastChild.focus()};qui=[fa]}
     F.append(ch("contact","Votre nom","name"),ch("fonction","Votre fonction","organization-title"),ch("email","Votre adresse mail","email","email",1));if(K)F.append(qui[0],qui[1]||"");else F.prepend(qui[0],qui[1]);F.append(er);
     f.append(F);F.onsubmit=function(e){e.preventDefault();envoyer()};
     function envoyer(){var v=S.f,m=!v.structure||v.structure.trim().length<2?["structure","Indiquez le nom de votre établissement."]:!v.type?["type","Dites-nous qui règle : le devis en dépend."]:!v.contact||v.contact.trim().length<3?["contact","Indiquez votre prénom et votre nom."]:!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test((v.email||"").trim())?["email","Vérifiez votre adresse mail : le devis y part aussi."]:null;
