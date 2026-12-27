@@ -22,7 +22,7 @@ Le destinataire peut tout lancer depuis son dossier, sans attendre Ewen : ses da
 - **Trois affiches de `pile` et trois de `ouverture`**, différentes si possible : elles illustrent « Nous faisons les autres » et le prix.
 - **Un seul prix en vue** : 1 490 € pour dix dates. La saison suivante vient dessous, avec son calcul (brochure 1 490 €, dix dates 1 490 €). Ne jamais écrire « 2 980 € » sans ce détail, ni dans le message.
 - Aucun mot de métier sans son explication : on dit « Nous dessinons la première », pas « le gabarit ».
-- Contrôle avant la carte : ouvrir le dossier sur téléphone, aller jusqu'à « C'est bien vous ? », vérifier le nom, le mail et le payeur. Ne pas ouvrir le devis : il créerait une vraie fiche.
+- Contrôle avant la carte : ouvrir le dossier sur téléphone, aller jusqu'à « C'est bien vous ? », vérifier le nom, le mail et le payeur. Toujours ajouter `?moi` avant `#k=` pour relire : la visite n'est pas comptée et le mail proposé devient contact@studioes.fr, donc un devis ouvert par mégarde ne part jamais chez le destinataire.
 
 ## Dossier d'audit (modèle validé le 23 décembre 2026)
 Page `_modele-audit3/`, styles `saison3.css` puis `audit3.css`, script `audit3.js`. Assemblage : `python3 outils/audit.py <slug> <source> --cle K`.

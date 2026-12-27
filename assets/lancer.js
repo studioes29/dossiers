@@ -3,12 +3,13 @@
    (fonction « projet », action « dossier ») relit le dossier lui-même et refait le calcul : rien de ce qui part d'ici ne fixe un prix. */
 (function(){"use strict";
 var API="https://nfnbseonwgmtouxsaajd.supabase.co/functions/v1/projet",I={x:'<path d="M6 6l12 12M18 6L6 18"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',m:'<path d="M6 12h12"/>',p:'<path d="M6 12h12M12 6v12"/>',a:'<path d="M5 12h14M13 6l6 6-6 6"/>'},sv=function(k){return'<svg viewBox="0 0 24 24" aria-hidden="true">'+I[k]+'</svg>'};
-var NB=["aucune","une","deux","trois","quatre","cinq","six","sept","huit","neuf","dix"];
+/* relecture (?moi) : le devis part chez nous, jamais chez le destinataire du dossier */
+var MOI=/[?&]moi(&|=|$)/.test(location.search);
 function h(t,a){var e=document.createElement(t);for(var k in a||{})if(a[k]!=null)k=="html"?e.innerHTML=a[k]:k=="on"?e.onclick=a[k]:e.setAttribute(k,a[k]);[].slice.call(arguments,2).forEach(function(c){if(c!=null)e.append(c)});return e}
 var S=null;
 window.lancer=function(C){
   var d=document.getElementById("la")||document.body.appendChild(h("dialog",{id:"la","aria-label":"Votre devis"})),L=C.L,D=C.D,K=L.client,pas=1;
-  if(!S)S={on:{},garde:1,plus:0,photo:0,cah:0,nb:10,f:K?{structure:K.nom,type:K.type,contact:K.contact||"",fonction:K.fonction||"",email:K.email||""}:{structure:L.salle||L.lieu,type:""}},D.slice(0,30).forEach(function(q){S.on[q.id]=1});
+  if(!S)S={on:{},garde:1,plus:0,photo:0,cah:0,nb:10,f:K?{structure:K.nom,type:K.type,contact:K.contact||"",fonction:K.fonction||"",email:MOI?"contact@studioes.fr":K.email||""}:{structure:L.salle||L.lieu,type:""}},D.slice(0,30).forEach(function(q){S.on[q.id]=1});
   S.o=C.o;if(C.garde)S.garde=1;if(C.o)S.nb=C.n;else S.plus=Math.max(0,C.n-Math.max(10,choisies()));
   function choisies(){return D.filter(function(q){return S.on[q.id]}).length}
   function dates(){return S.o?S.nb:choisies()+S.plus}
