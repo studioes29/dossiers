@@ -42,7 +42,7 @@ begin
   delete from journal where organisation_id = p_org;
   update commande set auteur_id = null where organisation_id = p_org;
   delete from profil where organisation_id = p_org and role not in ('admin','producteur');
-  update organisation set efface_le = now(), statut = 'resiliee', brief = null, valideur = null, jeton_paiement = null, dossier_url = null, mails_auto = false where id = p_org;
+  update organisation set efface_le = now(), statut = 'resiliee', brief = null, valideur = null, jeton_paiement = replace(gen_random_uuid()::text, '-', ''), dossier_url = null, mails_auto = false where id = p_org;
   if p.id is not null then
     delete from hc_piece where projet_id = p.id and genre = 'jointe';
     update projet_evenement set detail = detail - 'message' where projet_id = p.id and cle = 'cadrage';
@@ -60,13 +60,13 @@ begin
     p := _fill_projet(o.id); if p.id is null then continue; end if;
     if not espace_dossier_remis(o) then
       if not exists (select 1 from projet_evenement where projet_id = p.id and cle = 'effacement_bloque' and detail->>'fin' = o.fin::text) then
-        perform projet_noter(p.id, 'effacement_bloque', 'auto', 'Son espace devrait s''effacer le ' || to_char(espace_echeance(o.fin), 'DD/MM/YYYY') || ', mais son dossier de fin ne lui a pas été remis. Rien ne s''efface tant qu''il ne l''a pas : colle le lien dans sa fiche, le mail part seul.', jsonb_build_object('fin', o.fin), true); bloques := bloques + 1; end if;
+        perform projet_noter(p.id, 'effacement_bloque', 'auto', 'Son dossier de fin ne lui a pas été remis : colle le lien dans sa fiche. Sans lui, l''espace ne s''effacera pas le ' || to_char(espace_echeance(o.fin), 'DD/MM/YYYY') || '.', jsonb_build_object('fin', o.fin), true); bloques := bloques + 1; end if;
       continue; end if;
     if not exists (select 1 from projet_evenement where projet_id = p.id and cle = 'effacement_prevu' and detail->>'fin' = o.fin::text) then
       jour := greatest(espace_echeance(o.fin), j + 7); select count(*) into nd from demande where organisation_id = o.id;
       select string_agg(num, ', ' order by num) into imp from facture_emise where organisation_id = o.id and payee_le is null and avoir_de is null and quoi <> 'avoir' and not exists (select 1 from facture_emise a where a.avoir_de = facture_emise.id);
-      perform projet_noter(p.id, 'effacement_prevu', 'auto', 'Son espace s''efface le ' || to_char(jour, 'DD/MM/YYYY') || ', trois mois après la fin : ' || nd || ' demande' || case when nd > 1 then 's' else '' end || ', les messages, les fichiers et les comptes. Les factures et les bons de commande restent. Tu n''as rien à faire.'
-        || case when imp is not null then ' Attention, il reste à régler : ' || imp || '. Garde une copie de ce qui prouve le travail.' else '' end, jsonb_build_object('fin', o.fin, 'jour', jour), true); prevenus := prevenus + 1; continue; end if;
+      perform projet_noter(p.id, 'effacement_prevu', 'auto', 'Son espace s''efface le ' || to_char(jour, 'DD/MM/YYYY') || ' : ' || nd || ' demande' || case when nd > 1 then 's' else '' end || ', les fichiers et les comptes. Les factures restent, tu n''as rien à faire.'
+        || case when imp is not null then ' Il reste à régler ' || imp || ' : garde une copie du travail livré.' else '' end, jsonb_build_object('fin', o.fin, 'jour', jour), true); prevenus := prevenus + 1; continue; end if;
     if (espace_effacable(o.id)->>'ok')::boolean then perform creation_appel(jsonb_build_object('action', 'effacer_espace', 'organisation', o.id)); lances := lances + 1; end if;
   end loop;
   return jsonb_build_object('prevenus', prevenus, 'bloques', bloques, 'lances', lances);
