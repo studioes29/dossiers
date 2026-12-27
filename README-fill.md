@@ -85,7 +85,7 @@ Validé le 23 décembre 2026. Styles et script : `assets/signer.css`, `assets/si
 - `client` : {`nom`, `adresse`, `siret`, `mail`, `signataire`: {`nom`, `fonction`}}
 - Abonnement : `formule` (`essentiel`, `regulier`, `soutenu`), `engagement` (6 par défaut). Relais : `formule: "relais"`, `duree` : {`semaines`} ou {`mois`}, `debut`. Prix, unités, étapes et conditions s'écrivent seuls, d'après l'offre de fill.studioes.fr. `precisions` : [{`t`, `texte`}] ajoute des conditions en tête.
 - Commande libre, sans `formule` : `objet`, `lignes` : [{`l`, `detail`, `p`, `u`}], `total` : {`ponctuel`, `mensuel`}, `articles` : [{`t`, `texte`}], `annexe` : {`titre`, `texte`}
-- `cgv` (URL) et `cgvVersion` (« 23 décembre 2026 » par défaut) : la version entre dans le texte signé. Les conditions affichées suivent fill.studioes.fr/conditions : modifier les deux ensemble, ainsi que `espace-src/src/ui/bon-de-commande.js` dans le dépôt fill.
+- `cgv` (URL) et `cgvVersion` (« 27 décembre 2026 » par défaut) : la version entre dans le texte signé. Les conditions affichées suivent fill.studioes.fr/conditions : modifier les deux ensemble, ainsi que `espace-src/src/ui/bon-de-commande.js` dans le dépôt fill.
 - `signee` : {`date`, `nom`, `fonction`} reporté après signature : la commande s'affiche signée sur tous les appareils.
 - `exemple: true` : rien n'est envoyé.
 - Règlement : collectivité, facture mensuelle à terme échu sur Chorus Pro ; entreprise, réglé à l'avance, par virement ou par carte. La page écrit la mention qui convient. Jamais d'IBAN ici, aucun prélèvement.
