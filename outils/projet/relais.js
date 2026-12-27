@@ -20,7 +20,7 @@ export function lireDemande(texte, auj, nbPhotos = 0) {
   for (let i = 0; i < 3; i++) m = m.replace(/^(urgent\s*[:,!]?|voici|ci-joint|il (?:nous )?(?:faudrait|faut)|(?:est-ce que )?(?:vous )?(?:pouvez|pourriez|peux|pourrais)[- ]?(?:vous|tu)?|merci de|(?:j['’]|nous |on |je )(?:aimerais|aimerions|aimerait|voudrais|voudrions|voudrait|souhaite|souhaitons)|besoin (?:de|d['’]))\s*/i, "");
   const v = m.search(/[,;:(]/); if (v >= 12) m = m.slice(0, v); let titre = "";
   for (const w of m.split(/\s+/)) { if ((titre + " " + w).trim().length > 56) { const c = titre.search(/\s(pour|sur|afin|avec|dans|qui|à)\s(?!.*\s(pour|sur|afin|avec|dans|qui|à)\s)/i); if (c >= 20) titre = titre.slice(0, c); break; } titre = (titre + " " + w).trim(); }
-  titre = titre.replace(/[\s,;:.!?]+$/, "").replace(/\s+(de|du|des|le|la|les|un|une|à|au|aux|et|pour|sur|avec|en|dans|que|qui|son|sa|ses|notre|nos)$/i, ""); titre = titre.charAt(0).toUpperCase() + titre.slice(1);
+  titre = titre.replace(/\s(a|aura|ont|auront) lieu\b.*$|\sse (tient|tiendra|déroule|déroulera)\b.*$/i, "").replace(/[\s,;:.!?]+$/, "").replace(/\s+(de|du|des|le|la|les|un|une|à|au|aux|et|pour|sur|avec|en|dans|que|qui|son|sa|ses|notre|nos)$/i, ""); titre = titre.charAt(0).toUpperCase() + titre.slice(1);
   return { titre: titre.length >= 3 ? titre : nbPhotos ? "Photos à publier" : "Votre demande", lignes: [...pris].slice(0, 5).map((x) => ({ prestation: x, quantite: 1 })), urgente, parution: dateDite(p, auj, [...pris].some((x) => /affiche|flyer|depliant|invitation|bulletin/.test(x))) };
 }
 /* la date de parution : seulement si une date est écrite, et jamais plus tard que l'événement annoncé */
