@@ -1,7 +1,7 @@
 /* L'espace Relais du client, après son accord. S'ajoute à fill3.css (corde, pinces, feuilles, boutons). */
 .rl .ou{min-height:0;padding-bottom:calc(var(--fr) + 40px)}
 .rl .ou .w{width:100%}
-.rl h1{font-size:min(17.500vw,96px);padding-top:10px}.rl h1 .re{font-size:min(.62em,11.500vw);white-space:nowrap}
+.rl h1{font-size:min(17.500vw,96px);padding-top:10px}.rl h1 .re{font-size:min(.62em,11.500vw,calc(185vw/var(--n,18)));white-space:nowrap}
 .rl .co li.auj{align-self:flex-start;width:74px;padding-top:0}
 .auj i{position:absolute;left:50%;top:calc(var(--y) - 37px);width:46px;height:74px;margin-left:-23px;border-radius:18px;background:var(--s);box-shadow:0 14px 20px -8px rgba(26,26,26,.7),inset 0 -5px 8px -4px rgba(26,26,26,.35);z-index:3}
 .auj i::before,.auj i::after{content:"";position:absolute;top:24px;bottom:24px;left:16px;width:3px;border-radius:3px;background:var(--c)}.auj i::after{left:27px}

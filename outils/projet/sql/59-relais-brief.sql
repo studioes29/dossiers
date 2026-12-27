@@ -17,3 +17,10 @@ create or replace function public.creation_jointes(p_id uuid) returns jsonb lang
 insert into projet_modele (cle, valide) values ('relais_pret', false) on conflict do nothing;
 do $r$ declare q record; begin for q in select oid::regprocedure s from pg_proc where pronamespace = 'public'::regnamespace and proname in ('relais_tot','relais_jour_possible','creation_jointes') loop
   execute format('revoke all on function %s from public, anon, authenticated', q.s); execute format('grant execute on function %s to service_role', q.s); end loop; end $r$;
+
+-- ouvrir un compte n'est plus noté comme le brief d'un relais
+do $m$ declare s text := pg_get_functiondef('public.projet_vie_fill()'::regprocedure); n text; begin
+  if position('acces_ouvert' in s) = 0 then
+    n := replace(s, $a$  if k is not null then perform projet_noter$a$, $b$  if k = 'cadrage' and exists (select 1 from projet where id = p and proc = 'relais') then k := 'acces_ouvert'; end if;
+  if k is not null then perform projet_noter$b$);
+    if n = s then raise exception 'projet_vie_fill : motif'; end if; execute n; end if; end $m$;

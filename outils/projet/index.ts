@@ -474,6 +474,8 @@ async function calcom(b: any) {
   await suivre(p, { rdv: type === "BOOKING_CANCELLED" ? null : { le: x.startTime, visio: net(x.metadata?.videoCallUrl ?? x.videoCallData?.url, 300) } }); await annuler(p, "relance%");
   // la visio d'un relais signé fixe son premier jour, jamais avant celui du bon de commande ; un brief déjà reçu l'a fixé avant elle
   if (p.proc === "relais" && p.suivi?.accord && !p.suivi.brief_relais && !(await faits(p.id)).has("prise")) { const j = type === "BOOKING_CANCELLED" ? null : new Date(x.startTime).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); await suivre(p, { debut: j && p.suivi.debut_signe > j ? p.suivi.debut_signe : j }); if (j) await annuler(p, "relais_visio"); else await prevoir(p, "relais_visio", 1); }
+  // la visio tient lieu de brief : l'étape est faite, ou de nouveau à faire si elle est annulée
+  if (p.proc === "relais" && p.suivi?.accord && !p.suivi.brief_relais) { const c = (await faits(p.id)).has("cadrage"); if (type === "BOOKING_CANCELLED") { if (c) await sb.from("projet_evenement").delete().eq("projet_id", p.id).eq("cle", "cadrage"); } else if (!c) await noter(p, "cadrage", "client", "Visio choisie plutôt qu'un brief : elle fixe le premier jour.", {}, false); }
   await noter(p, type === "BOOKING_CANCELLED" ? "rdv_annule" : "rdv", "client", type === "BOOKING_CANCELLED" ? `Rendez-vous annulé (${quand}).` : `${type === "BOOKING_RESCHEDULED" ? "Rendez-vous déplacé" : "Rendez-vous réservé"} : ${quand}.`, { quand, message: texte });
   return new Response("ok");
 }
