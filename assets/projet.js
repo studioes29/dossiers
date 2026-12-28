@@ -543,11 +543,8 @@
       }
       return L.slice(0, 5);
     }
-    /* le jour où la réponse est due, en jours ouvrés */
-    function reponseLe(d){ var t = new Date(String(d).slice(0, 10) + "T12:00:00Z"), n = F ? 1 : 2, iso = function(x){ return x.toISOString().slice(0, 10); };
-      function paques(y){ var a = y % 19, b = Math.floor(y / 100), c = y % 100, e = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, i = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - e - c % 4) % 7, m = Math.floor((a + 11 * e + 22 * i) / 451), o = e + i - 7 * m + 114; return Date.UTC(y, Math.floor(o / 31) - 1, o % 31 + 1, 12); }
-      function chome(x){ var P = paques(x.getUTCFullYear()); return x.getUTCDay() % 6 === 0 || /-(01-01|05-01|05-08|07-14|08-15|11-01|11-11|12-25)$/.test(iso(x)) || [1, 39, 50].some(function(k){ return iso(new Date(P + k * 864e5)) === iso(x); }); }
-      while(n){ t.setUTCDate(t.getUTCDate() + 1); if(!chome(t)) n--; } return jourL(iso(t)).replace(/ \d{4}$/, ""); }
+    /* le jour où la réponse est due : quarante-huit heures après son message */
+    function reponseLe(d){ return jourL(new Date(Date.parse(d) + 1728e5).toLocaleDateString("sv-SE", {timeZone:"Europe/Paris"})).replace(/ \d{4}$/, ""); }
     /* la conversation : il écrit ici ou répond à un mail, tout se retrouve dans le même fil */
     function question(){
       var L = D.fil || [], moiE = F ? "Fill" : "Ewen", x = feuille((ferme ? "pj-2e" : "") + " pj-cv"), der = L[L.length - 1], ul = h("ol", {c:"pj-fil"}), tete = h("div"), bas = h("p", {c:"pj-m"}), J = [], SG = api ? suggestions() : [], A = [], ecrit = 0, sg = h("div", {c:"pj-qs", role:"group", "aria-label":"Questions fréquentes à cette étape"}); x.id = "message"; var rl = racine.querySelector(".pj-rl"); if(rl) racine.insertBefore(x, rl.nextSibling); /* pendant une relecture, la conversation est juste dessous */ x.appendChild(tete); x.appendChild(ul);
@@ -557,7 +554,7 @@
         var lui = e.qui === "client", t = h("p", null); String(e.texte || "").split(/(https?:\/\/[^\s<>]+[^\s<>.,;:!?)])/).forEach(function(z, n){ t.appendChild(n % 2 ? h("a", {href:z, target:"_blank", rel:"noopener noreferrer"}, z.replace(/^https?:\/\/(www\.)?/, "")) : document.createTextNode(typo(z))); });
         return h("li", {c:(lui ? "lui" : "moi") + (neuf ? " neuf" : "")}, h("small", null, lui ? e.de ? e.de.replace(/ \(.*/, "") : "Vous" : moiE, h("time", null, e.att ? "envoi…" : quand(e.le) + (e.par === "mail" ? ", par mail" : ""))), h("div", null, t, (e.pieces || []).map(function(q){ return h("a", {c:"pj-pj", href:q.id ? PJF + "?i=" + q.id + "&t=1" : null}, tr(), h("span", null, q.nom)); }))); }
       function tr(){ return svg("0 0 24 24", '<path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.7-7.7"/>', "pj-i"); }
-      function peindre(neuf){ der = L[L.length - 1]; tete.textContent = ""; titre(tete, L.length || A.length ? "On en parle" : "Une question ?", !der ? A.length ? "tout est gardé ici" : "réponse sous " + (F ? "24" : "48") + " heures ouvrées" : der.qui === "client" ? "votre message est arrivé" : "tout est gardé ici"); ul.textContent = ""; ul.hidden = !L.length;
+      function peindre(neuf){ der = L[L.length - 1]; tete.textContent = ""; titre(tete, L.length || A.length ? "On en parle" : "Une question ?", !der ? A.length ? "tout est gardé ici" : "réponse sous 48 heures" : der.qui === "client" ? "votre message est arrivé" : "tout est gardé ici"); ul.textContent = ""; ul.hidden = !L.length;
         var T = fusion(), M = T.slice(debut); if(debut > 0) ul.appendChild(h("li", {c:"av"}, h("button", {type:"button", onclick:function(){ debut = 0; peindre(); }}, "Voir les " + debut + " messages précédents")));
         M.forEach(function(e){ ul.appendChild(bulle(e, neuf && neuf.indexOf(e.id) >= 0)); }); if(ecrit) ul.appendChild(bulle({ecrit:1})); ul.hidden = !L.length && !A.length; proposer(); bas.textContent = typo(der && der.att ? "Votre message part…" : der && der.qui === "client" ? "Message transmis à " + moiE + ". Réponse ici et par mail, au plus tard " + reponseLe(der.le) + "." : "Vous pouvez aussi répondre directement à nos mails : tout se retrouve ici.".replace("nos", F ? "nos" : "mes")); }
       /* une question touchée : trois points le temps de lire, puis la réponse. Elle est gardée dans le fil, sans alerter le studio. */

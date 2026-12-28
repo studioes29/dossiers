@@ -124,7 +124,7 @@ const numFac = (P, q) => (P.factures ?? []).filter((x) => q.includes(x.quoi)).sl
 // Studio ES écrit « je » ; Fill écrit « on ».
 export const MAILS = {
   accuse: { n: "Accusé de réception", auto: 1, f: (P) => { const L = lignesDevis(P), D = quandOu(P); return { objet: "Votre demande est bien arrivée", titre: "C’est bien reçu", suite: prenom(P) ? `merci, ${ech(prenom(P))}` : "merci",
-    texte: [F(P) ? `Merci pour votre message. On le lit attentivement et vous recevez une réponse écrite sous 48 heures ouvrées.${L.length ? " Voici ce que vous avez choisi :" : ""}`
+    texte: [F(P) ? `Merci pour votre message. On le lit attentivement et vous recevez une réponse écrite sous 48 heures.${L.length ? " Voici ce que vous avez choisi :" : ""}`
       : L.length ? `Merci pour votre message. ${D.length ? "Je regarde si la date est libre et je prépare" : "Je prépare"} votre devis détaillé, vous le recevez sous 48 heures. Voici ce que vous avez choisi :`
       : D.length ? "Merci pour votre message. Je regarde si la date est libre et je vous réponds sous 48 heures. Voici ce que j’ai noté :"
       : "Merci pour votre message. Je le lis moi-même et vous recevez une réponse sous 48 heures, avec un devis détaillé si votre projet s’y prête."],
