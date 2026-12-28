@@ -23,3 +23,10 @@ Un seul fil par projet, lu par `projet_fil(uuid)` : sur la page du client (« On
 - Ewen répond depuis Hors-champ (réponse préparée, appui long) ou en répondant à l'alerte reçue sur contact@ : son texte part au client.
 - `courrier.ts` relève contact@ toutes les cinq minutes (tâche `projet-courrier`), en lecture seule : seuls sont ouverts les mails qui répondent au suivi (identifiant `pj.` signé) et ceux qui viennent de l'adresse d'un client en cours. Chaque mail est traité une fois (`courrier_lu`).
 - Un message attend une réponse jusqu'à un message d'Ewen, « Rien à répondre », ou la reprise d'une création qui attendait cette précision.
+
+## Les questions toutes prêtes (28 décembre 2026)
+
+Au-dessus du champ de la conversation, trois questions au plus, choisies selon l'offre et l'étape (`suggestions()` dans `assets/projet.js`). La réponse sort du dossier et porte la mention « Réponse automatique » ; sans information, la question ne s'affiche pas.
+- Une question touchée est gardée dans `question_auto` (action `auto`, sans alerte ni mail), relue avec le fil et comptée dans Hors-champ (`questions_stats`). Les projets d'essai et la vue `?moi` ne comptent pas.
+- Prix, dates à déplacer, corrections et désaccords restent des messages, lus par Ewen.
+- L'Espace Fill a les siennes, dans `espace-src/src/client/client.js` du dépôt « fill ».

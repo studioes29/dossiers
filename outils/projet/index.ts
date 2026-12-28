@@ -80,6 +80,8 @@ const annuler = (p: P, motif: string) => sb.from("projet_mail").update({ statut:
 const joints = async (id: string) => (await sb.from("hc_piece").select("id, nom").eq("projet_id", id).eq("genre", "jointe").order("cree")).data ?? [];
 // la saison et ses soirées photo : deux pages, reliées l'une à l'autre
 const liees = async (p: P) => { const par = p.suivi?.parent; if (!par && p.proc !== "saison") return []; const q = sb.from("projet").select("jeton, objet, proc, suivi"), { data } = par ? await q.eq("id", par) : await q.eq("suivi->>parent", p.id).order("cree"); return (data ?? []).map((x: any) => ({ jeton: x.jeton, objet: x.objet ?? objetDe(x), date: x.suivi?.date ?? null, proc: x.proc })); };
+// les questions touchées dans la messagerie, avec leur réponse automatique : relues avec le fil, comptées dans Hors-champ
+const autoDe = async (p: P) => ((await sb.from("question_auto").select("id, le, cle, question, reponse").eq("projet_id", p.id).order("id", { ascending: false }).limit(40)).data ?? []).reverse().map((x: any) => ({ id: x.id, le: new Date(x.le).toISOString(), cle: x.cle, q: x.question, r: x.reponse }));
 const filDe = async (p: P) => ((await sb.rpc("projet_fil", { p: p.id })).data ?? []) as any[];
 // le déroulé détaillé est montré aux vrais clients une fois son modèle validé dans Hors-champ
 const planOk = async (p: P) => !!p.essai || !!(await sb.from("projet_modele").select("valide").eq("cle", "plan").maybeSingle()).data?.valide;
@@ -91,7 +93,7 @@ const datesVue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, { da
 /* la page d'un projet livré se ferme au bout d'un moment ; un message d'Ewen ou une nouvelle livraison la rouvre. Rien n'est supprimé. */
 const fermeture = async (p: P): Promise<string | null> => { if (p.marque !== "studio") return null; const { data: L } = await sb.from("projet_evenement").select("cle, qui, le").eq("projet_id", p.id).or("cle.eq.livraison,qui.eq.toi,cle.eq.question").order("le", { ascending: false }).limit(200); if (!L?.some((x: any) => x.cle === "livraison")) return null; return fermeDe(p, jourDe(L[0].le)); };
 const jourDe = (d: string) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX, fermee] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}, fermeture(p)]); return { fil: FIL, ...(enEspace(p) ? { espace: lienEspace(p) } : {}), ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
+const vue = async (p: P, f: Set<string>) => { const s = p.suivi ?? {}, DT = enDates(p), avant = DT && !f.has("accord") && !f.has("acompte"), depart = avant ? [plusOuvres(auJour(), 2), p.devis?.jusquau].filter(Boolean).sort()[0] : null, [, FIL, JO, LI, PO, DX, fermee, AU] = await Promise.all([facturesDe(p), filDe(p), joints(p.id), liees(p), planOk(p), DT ? datesVue(p, f) : {}, fermeture(p), autoDe(p)]); return { fil: FIL, auto: AU, ...(enEspace(p) ? { espace: lienEspace(p) } : {}), ...(depart ? { depart } : {}), /* onglets de la page : validés le 24 déc. 2026, pour tous */ menu: true, plan: PO || DT ? avant ? planDe(p, depart!) : planDe(DT && !s.calendrier && s.calendrier_propose ? { ...p, suivi: { ...s, calendrier: s.calendrier_propose } } : p) : [], factures: p.type_client === "public" && !f.has("facture") ? [] : p.factures, fichiers: JO,
   marque: p.marque, proc: p.proc, domaine: p.proc === "pret" ? p.champs?.domaine || null : null, site: p.proc === "pret" && p.champs?.site ? `https://studioes.fr/votre-site/?${p.champs.site}` : null, structure: p.structure, contact: p.contact, fonction: p.fonction, email: p.email, adresse: p.adresse, type_client: p.type_client, siret: p.siret,
   objet: objetDe(p), devis: p.devis, acompte: acompteDe(p), soiree: p.suivi?.accord?.fois ? null : soireeDe(p), liees: LI, etapes: [...f].filter((x) => !/^(fiche|rappel_|facture_prete|reponse|veille|retard|retenu|soir_|page_|fichiers|programmation)/.test(x as string)),
   suivi: { accord: s.accord ? { mode: s.accord.mode, le: s.accord.le, fois: s.accord.fois, nom: s.accord.nom ?? null, fonction: s.accord.fonction || null, cgv: typeof s.accord.cgv === "string" ? s.accord.cgv : null, preuve: courte(s.accord.empreinte) } : null, paye: s.paye ?? null, cadrage: s.cadrage ?? null, calendrier: s.calendrier ?? null, versions: s.versions ?? [], livraison: s.livraison ?? null, documents: s.documents ?? [], date: s.date ?? null, lieu: s.lieu ?? null, soir: s.soir ?? null, ferme: fermee ?? null, mensuel: suiviDe(p) ? { mode: suiviDe(p), actif: !!s.suivi_abo, fin: s.suivi_fin ?? null, proche: finSuivi(), reste: !!s.suivi_reste } : null, jalon: s.jalon ?? null, fil_vu: s.fil_vu ?? null, parent: !!s.parent, ...DX } }; };
@@ -381,6 +383,16 @@ async function page(req: Request, b: any) {
     const { data: x } = await sb.from("facture_emise").select("id").eq("id", /^[0-9a-f-]{36}$/.test(String(b.id ?? "")) ? b.id : crypto.randomUUID()).eq("projet_id", p.id).maybeSingle();
     if (!x || p.type_client === "public" && !f.has("facture")) return json({ erreur: "Cette facture n'est pas disponible." }, 404);
     try { return json(await pdfFacture(x.id)); } catch (e) { console.error("facture", e); return json({ erreur: "Le PDF n'est pas passé. Réessayez." }, 500); }
+  }
+  // une question toute prête : gardée dans son fil, sans alerte ni mail. En relecture par Ewen (« ?moi »), rien n'est compté.
+  if (action === "auto") {
+    const cle = String(b.cle ?? ""), question = net(b.question, 200), reponse = net(b.reponse, 700);
+    if (!/^[a-z_]{2,40}$/.test(cle) || question.length < 2 || reponse.length < 2) return json({ erreur: "Question illisible." }, 400);
+    if (b.moi) return json({ ok: true });
+    const { count } = await sb.from("question_auto").select("id", { count: "exact", head: true }).eq("projet_id", p.id).gte("le", new Date(Date.now() - 3600e3).toISOString());
+    if ((count ?? 0) >= 40) return json({ ok: true });
+    const { error } = await sb.from("question_auto").insert({ projet_id: p.id, offre: p.proc, etape: net(b.etape, 40), cle, question, reponse }); if (error) { console.error("auto", error.message); return json({ erreur: "Question non gardée." }, 500); }
+    return json({ ok: true });
   }
   if (action === "question") {
     const t = net(b.texte, 6000), ids = (Array.isArray(b.pieces) ? b.pieces : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 10);
