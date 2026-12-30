@@ -30,7 +30,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     {id:"essentiel", nom:"Essentiel", prix:490, unites:15, court:"présence entretenue", mise_en_place:0, suivi:"Point de 30 minutes chaque trimestre", points:["Site et réseaux entretenus","Demandes courantes en 2 jours ouvrés","Un point de suivi par trimestre"]},
     {id:"regulier", nom:"Régulier", prix:990, unites:35, court:"présence chaque semaine", mise_en_place:0, suivi:"Point de 30 minutes chaque mois", points:["Site, réseaux et lettre d’information","Demandes courantes en 2 jours ouvrés","Un point de suivi par mois"]},
     {id:"soutenu", nom:"Soutenu", prix:1890, unites:75, court:"production soutenue", mise_en_place:0, suivi:"Point toutes les deux semaines", points:["Demandes courantes en 1 jour ouvré","Créations en 3 jours ouvrés","Deux urgences par mois incluses"]}],
-    relais:{nom:"Relais", prix_semaine:690, unites_semaine:20, semaines_min:2, prix_mois:2490, promesse:"Le poste est vide, la communication continue.", points:["Opérationnel sous 24 h après l’accord","Urgences sans majoration","Passation complète au retour"]},
+    relais:{nom:"Relais", prix_semaine:690, unites_semaine:20, semaines_min:2, prix_mois:2490, promesse:"Pendant une absence, la communication continue.", points:["Opérationnel sous 24 h après l’accord","Urgences sans majoration","Passation complète au retour"]},
     catalogue:[], unite_sup:39};
   var NOMS = {post:"Publication", actu:"Actualité du site", agenda:"Agenda en ligne", presse:"Communiqué de presse", news:"Lettre d’information", page:"Page du site", gabarit:"Visuel sur gabarit", affiche:"Affiche", flyer:"Flyer ou programme", bulletin:"Page de bulletin", photo:"Reportage photo", point:"Point de suivi", moder:"Suivi des commentaires"};
 
@@ -159,7 +159,7 @@ function evenement(nom){ try { if(window.goatcounter && goatcounter.count) goatc
     /* formule */
     var carte, cote;
     if(fid === "relais"){
-      carte = '<div class="fo-c rv"><span class="rec">Pendant le recrutement</span><p class="nom">Relais</p><p class="court">' + esc(R.promesse || "Le poste est vide, la communication continue.") + '</p>' +
+      carte = '<div class="fo-c rv"><span class="rec">Pendant le recrutement</span><p class="nom">Relais</p><p class="court">' + esc(R.promesse || "Pendant une absence, la communication continue.") + '</p>' +
         '<div class="prix"><b>' + nb(R.prix_semaine) + '</b><sup>€</sup><span>par semaine, ' + (R.semaines_min || 2) + ' semaines minimum</span></div>' +
         '<ul>' + (R.points || []).map(function(p){ return '<li>' + coche() + esc(p) + '</li>'; }).join("") + '<li>' + coche() + (R.unites_semaine || 12) + ' unités par semaine</li></ul>' +
         (D.pourquoi ? '<p class="pq">' + esc(D.pourquoi) + '</p>' : '') +
